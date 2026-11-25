@@ -9,8 +9,9 @@ updates, execute an installer, or change Wii system network settings.
 The network editor and scan are Rust extensions. C HBC has no matching editor
 or scan UI, so they need a completeness review rather than a claim of C HBC
 parity. The optional updater has C source, but is disabled in the supplied C
-configuration. All three entries now record partial coverage and required work
-in the existing ledger.
+configuration. The network editor and scan remain partial extensions with
+hardware work recorded in the ledger. The updater and installer flow is outside
+the channel parity boundary; its XML parser has a separate API contract.
 
 ## HBC-EXT-01: system network profile editor
 
