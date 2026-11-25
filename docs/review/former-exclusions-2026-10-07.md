@@ -102,6 +102,12 @@ its backup/commit/recovery contract. Preserve signed input authentication;
 do not enable placeholder keys or endpoints. Network transport changes may
 improve safety only if the authenticated update operation remains complete.
 
+For channel parity, this updater and installer path is out of scope because
+the supplied Reborn build disables it and does not contain a working trusted
+installer. Rust's XML parser remains tracked as the separate
+`HBC-API-UPDATE-01` contract. This classification does not treat an updater as
+implemented, verified, or safe to enable.
+
 ## Verification limits
 
 The review uses the local C and Rust source and the primary WPA/RSN parser
