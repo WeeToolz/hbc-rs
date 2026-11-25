@@ -16,3 +16,6 @@ NAND copying and did not produce a test result.
 This proves the recorded transitions in Dolphin. It does not prove Reborn's
 full overlay behavior, the 1, 2, and w keys, rendering parity, or physical Wii
 network and input behavior.
+
+`result.json` records the transition case from the successful terminal summary
+and matching Dolphin screen-change events. The raw logs remain unchanged.

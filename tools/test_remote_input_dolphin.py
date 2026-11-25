@@ -448,6 +448,7 @@ def main():
     result = {"dol_sha256": hashlib.sha256(args.dol.read_bytes()).hexdigest(),
               "success": False, "transport": "HBC TCP input protocol", "control": args.control,
               "reborn_keys": args.reborn_keys,
+              "reborn_key_transitions": args.reborn_key_transitions,
               "reborn_transfer_style": args.reborn_transfer_style,
               "reborn_screen": args.reborn_screen,
               "reborn_hardware_info": args.reborn_hardware_info,
@@ -694,6 +695,9 @@ def main():
             if exchange(args.host, release) != b"HBCI\x01\0\0\0":
                 raise RuntimeError("could not leave MainMenu")
             await_transition("MainMenu", "Browser")
+            result.setdefault("cases", []).append(
+                {"case": "reborn-key-transitions", "success": True, "result": 0}
+            )
         if args.reborn_keys:
             for payload in (b"", b"x", b"h", b"b", b"x" * 64):
                 packet = (b"HBCK" + len(payload).to_bytes(2, "big")).ljust(16, b"\0") + payload

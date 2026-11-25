@@ -3,5 +3,16 @@
   "success": true,
   "transport": "HBC TCP input protocol",
   "control": false,
-  "reborn_keys": false
+  "reborn_keys": false,
+  "cases": [
+    {
+      "case": "reborn-key-transitions",
+      "success": true,
+      "result": 0,
+      "derived_from": [
+        "terminal.log",
+        "dolphin.log"
+      ]
+    }
+  ]
 }
