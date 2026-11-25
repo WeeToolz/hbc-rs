@@ -9,6 +9,18 @@ The machine-checked source map is [the parity ledger](generated/parity-status.md
 backed by `config/parity-ledger.csv`. Run `python3 tools/parity.py check` to
 validate its C and Rust source references and generated status report.
 
+## Reborn parity source baseline
+
+The current source reference is the local
+`/Volumes/SSD/WiiDev/C-sources/hbc-reborn` tree at commit
+`90025e8fe503795f5246392e044e010527879cc6`. Its worktree has local changes to
+`channel/channelapp/config.h`, `tests/test_wiibench.py`, and
+`tools/wii-bench/wiibench.py`; the config change enables debug output. The
+untracked `channel/channelapp/config.h.before-debug` file is not part of the
+source comparison. The parity ledger validator reads this local working tree,
+so later reviews must record any source-tree changes that affect the behavior
+under review.
+
 The parity target is the running channel application, including the C HBC
 support for SD Gecko adapters in GameCube ports A and B. This is FAT storage
 on an SD Gecko, not support for proprietary GameCube Memory Cards. The former
