@@ -1,0 +1,38 @@
+{
+  "dol_sha256": "aefca5df6778a91145f49998bc382e8a2f3060fcd0c8fa7477eed99c76958f01",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": true,
+  "reborn_file_result": {
+    "operations": [
+      "M",
+      "S",
+      "P",
+      "p",
+      "C",
+      "G",
+      "g",
+      "L",
+      "D"
+    ],
+    "bytes_checked": 5318,
+    "catalog_refresh": "upload/delete passed; app data restarted the quiet timer",
+    "cleanup": "complete"
+  },
+  "cases": [
+    {
+      "case": "reborn-file",
+      "success": true,
+      "result": 0
+    }
+  ]
+}

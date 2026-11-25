@@ -245,18 +245,16 @@ pub fn reborn_transfer_line(progress: RebornTransferProgress<'_>) -> Option<Rebo
         split_percent: total != 0,
     })
 }
-/// The network-debugger release worker and compressed-upload call chain require
-/// at least 36,320 bytes on PowerPC. Use 64 KiB in that mode, leaving more than
-/// 27 KiB for deeper calls, thread entry, and interrupt frames. The other modes
-/// retain their 32 KiB budget (including miniz's roughly 10.5 KiB decoder).
-pub const WIILOAD_WORKER_STACK_BYTES: usize = if cfg!(feature = "debugger-network") {
-    64 * 1024
-} else {
-    32 * 1024
-};
+/// miniz's compressor embeds a 64 KiB code buffer in its local state. Keep
+/// enough room for it, nested calls, and interrupt frames on the worker stack.
+pub const WIILOAD_WORKER_STACK_BYTES: usize = 96 * 1024;
 const _: () = assert!(
     WIILOAD_WORKER_STACK_BYTES
         >= 2 * core::mem::size_of::<miniz_oxide::inflate::core::DecompressorOxide>() + 8 * 1024
+);
+const _: () = assert!(
+    WIILOAD_WORKER_STACK_BYTES
+        >= core::mem::size_of::<miniz_oxide::deflate::core::CompressorOxide>() + 16 * 1024
 );
 pub const WIILOAD_MIN_VERSION: u16 = 0x0005;
 pub const WIILOAD_MAX_ARGS: usize = 1024;
@@ -950,6 +948,16 @@ mod tests {
         );
         assert_eq!(stack_high_water_used_bytes(0, 4, |_| 0), 0);
         assert_eq!(stack_high_water_used_bytes(3, 3, |_| 1), 0);
+    }
+
+    #[test]
+    fn worker_stack_holds_miniz_compressor_with_call_margin() {
+        const CALL_MARGIN: usize = 16 * 1024;
+        assert!(
+            WIILOAD_WORKER_STACK_BYTES
+                >= core::mem::size_of::<miniz_oxide::deflate::core::CompressorOxide>()
+                    + CALL_MARGIN
+        );
     }
 
     #[test]

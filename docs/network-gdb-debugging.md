@@ -71,16 +71,20 @@ HBC transport. These tests do not upload to a Wii or qualify physical recovery.
 
 ## Worker stack budget
 
-The network build uses a 64 KiB Wiiload worker stack, aligned to 32 bytes.
-Normal and USB Gecko builds retain 32 KiB. The 2026-10-22 PowerPC release binary
-has a measured direct compressed-upload call path of 36,272 bytes. The remaining
-29,264 bytes provide margin for deeper calls, thread entry, and interrupts.
-This measurement is a lower bound, not a worst-case interrupt analysis.
+All builds use a 96 KiB Wiiload worker stack, aligned to 32 bytes. The miniz
+compressor stores a 65,792-byte state in its compressed-download call frame.
+The former 32 KiB stack was too small and produced invalid compressed frames.
+The 2026-11-25 PowerPC release binary has measured direct call paths of
+2,592 bytes for compressed uploads and 66,784 bytes for compressed downloads.
+The download path leaves 31,520 bytes for deeper calls, thread entry, and
+interrupts. This measurement is a lower bound, not a worst-case interrupt
+analysis.
 
 `tools/check_wiiload_stack.py <unstripped-PowerPC-ELF>` reads the actual assembly
-and stack symbol. It requires 32-byte alignment and at least 16 KiB above the
-measured direct call path. It returns failure if the symbols or call path cannot
-be measured. Run this audit after a compiler, decoder, transport, or worker change.
+and stack symbol for both compressed upload and download paths. It requires
+32-byte alignment and at least 16 KiB above each measured direct call path. It
+returns failure if the symbols or a call path cannot be measured. Run this audit
+after a compiler, compression, decoder, transport, or worker change.
 
 ## Independent read-only listener diagnostics
 
