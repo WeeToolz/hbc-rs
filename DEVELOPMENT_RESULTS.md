@@ -142,10 +142,14 @@ The only DOL in this checkout's `target` is `target/hbc-rs.dol` (2,578,368
 bytes; SHA-256
 `aefca5df6778a91145f49998bc382e8a2f3060fcd0c8fa7477eed99c76958f01`). No
 matching build manifest is present in `target`, so its source revision and
-build features are not established here. A new build and exact-DOL recovery
-test are still required before Wii upload. At this check, the SSD had about
-2 MB free. The large contents of `target` are saved Dolphin run data; there
-were no older DOL files to remove, and the run data was left intact.
+build features are not established here. This exact DOL passed the HBCF
+compressed-transfer Dolphin case; see
+`docs/review/evidence/reborn-devfile-compressed-stack-fix-rust-dolphin-2026-11-25/`.
+That result does not test the recovery route or HOME overlay. A new build and
+exact-DOL recovery test are still required before Wii upload. At this check,
+the SSD had about 2 MB free. The large contents of `target` are saved Dolphin
+run data; there were no older DOL files to remove, and the run data was left
+intact.
 
 ## DRY cleanup — 2026-10-22
 
