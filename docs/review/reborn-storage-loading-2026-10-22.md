@@ -9,8 +9,8 @@ record. Explicit `reborn:` references select this source tree in its validator.
 | Contract | Reborn | Rust production path | Finding |
 | --- | --- | --- | --- |
 | SD discovery and FAT access | `appentry.c`, `__io_wiisd`, mount and scan worker | `FatStorage::mount`, `ogc_fat::mount_sd`, `WiiStartup::poll_storage_scan` | Shared SD backend and catalog path; emulator acceptance recorded separately. |
-| USB discovery | `usbmsd.c::is_inserted`, IOS mass-storage device list | `ogc-usbstorage-sys::wii_backend::storage_device_candidates` and `is_inserted` | Rust iterates IOS devices without a physical-port filter. Either physical port can supply a candidate. Real ports are not verified by an SD test. |
-| Two active USB drives | `usbmsd_disc[0]` and `[1]`, `usb:` and `usb2:` | One `USB_STORAGE_INTERFACE` and `Volume::Usb` | Missing independent second drive state and volume. Reborn slots follow discovery order; they are not fixed physical port names. Keep this open. |
+| USB discovery | `usbmsd.c::is_inserted`, IOS mass-storage device list | `ogc-usbstorage-sys::wii_backend::storage_device_candidates` and `is_inserted` | Rust iterates IOS devices without a physical-port filter. Either physical port can supply a candidate. The user reports that a FAT32 drive was not detected by either HBC USB option on a Wii. The exact DOL and USB probe result are unknown; real port detection remains unresolved. |
+| Two active USB drives | `usbmsd_disc[0]` and `[1]`, `usb:` and `usb2:` | `USB_STORAGE_INTERFACE`, `USB_STORAGE2_INTERFACE`, and `Volume::Usb`/`Usb2` | Rust now has independent drive state and mount names for both volumes. Both Reborn and Rust assign slots in IOS discovery order; they are not fixed physical port names. Physical one-drive-per-port and dual-drive checks remain open. |
 | Read an application | `loader.c::ld_load_func`, `LDC_FILE`, bounded read loop | `prepare_selected_executable`, `LaunchSource`, `read_file_into` | Rust reads the catalogued size into an owned Arena2 buffer, checks the returned size, and passes the shared validated plan to the launch adapter. |
 | DOL sections and entry | `loader_reloc.c::reloc_dol` | `loader::parse_dol`, `stage_launch`, MEM2 trampoline | Both accept the 0xe4-byte DOL header and copy declared sections. Rust validates the entire plan and executable entry before modifying application memory. |
 | Arguments | `loader_reloc.c::set_argv` and metadata argument block | `build_launch_arguments`, trampoline argv record | Shared path-first, NUL-delimited argument block. Rust rejects oversized arguments instead of writing past its reservation. |
@@ -63,4 +63,15 @@ It does not substitute Wiiload for the storage load.
 Physical SD, one drive in each physical USB port, two simultaneous USB drives,
 hot removal, AHB-enabled launch, and recovery from failed IOS transitions remain
 unverified. No physical NAND or firmware write is part of this task. Independent
-USB drive contexts must be implemented before claiming Reborn dual-drive parity.
+USB drive contexts now exist in the Rust USB service. Hardware checks are still
+required before claiming Reborn dual-drive parity.
+
+## User-reported USB detection failure
+
+The user reports that a FAT32 drive was not detected by either USB option on a
+physical Wii. In follow-up, the user identified USB option 1 and FAT32. The
+exact DOL hash, drive model and capacity, physical port, hub use, partition
+layout, and on-screen USB probe stage/result are unknown. This is a failed
+hardware observation, not a source-level diagnosis. Capture the USB probe
+stage, result, and candidate count from the current diagnostic DOL before
+changing device enumeration or FAT handling.
