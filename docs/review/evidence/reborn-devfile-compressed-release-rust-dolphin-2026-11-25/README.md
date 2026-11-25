@@ -15,8 +15,10 @@ The tested DOL SHA-256 is:
 
 `ca8946cfe5298af07af2d7b9c481ee2a1ed29d576d21204566f72725f2c798d4`
 
-`result.json` contains the failure and captured compressed bytes. `process.log`
-is the raw Dolphin process log copied without modification. The full private
-profile remains at `/private/tmp/reborn-devfile-debounce-rust-dolphin-2026-11-25-r3/`.
+`result.json` contains the failure and captured compressed bytes. The matched
+C control passes the same HBCF test, including compressed download and the
+quiet-timer assertion; see [C control evidence](../reborn-devfile-compressed-control-c-dolphin-2026-11-25/README.md).
+`process.log` is the raw Dolphin process log copied without modification. The
+full Rust private profile remains at `/private/tmp/reborn-devfile-debounce-rust-dolphin-2026-11-25-r3/`.
 The production compression gap is still open; this run does not prove HBCF
 parity.
