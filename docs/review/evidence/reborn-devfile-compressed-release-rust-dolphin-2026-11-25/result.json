@@ -1,0 +1,16 @@
+{
+  "dol_sha256": "ca8946cfe5298af07af2d7b9c481ee2a1ed29d576d21204566f72725f2c798d4",
+  "success": false,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": true,
+  "error": "HBCF returned an invalid compressed frame (raw=4498, wire=57, bytes=780105c0254992244992a4bf53641605718d82e9af3ed2ec8f77e6da4845f1c28ad749c16c8feffbbeeffbbeafbeeffbbeeffb800f329420d8)"
+}

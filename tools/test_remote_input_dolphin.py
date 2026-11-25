@@ -257,7 +257,7 @@ def devfile_put_frame(raw):
 def devfile_get_framed(host, path, compress):
     flags = 1 if compress else 0
     with socket.create_connection((host, 4299), timeout=5) as connection:
-        connection.settimeout(5)
+        connection.settimeout(30)
         connection.sendall(devfile_packet(b"g", path, flags=flags))
         reply = read_exact(connection, 8)
         status = int.from_bytes(reply[:4], "big", signed=True)
@@ -278,7 +278,13 @@ def devfile_get_framed(host, path, compress):
             if raw_length > 64 * 1024 or wire_length > raw_length:
                 raise RuntimeError("HBCF returned an invalid download frame size")
             wire = read_exact(connection, wire_length)
-            raw = zlib.decompress(wire) if wire_length < raw_length else wire
+            try:
+                raw = zlib.decompress(wire) if wire_length < raw_length else wire
+            except zlib.error as error:
+                raise RuntimeError(
+                    "HBCF returned an invalid compressed frame "
+                    f"(raw={raw_length}, wire={wire_length}, bytes={wire.hex()})"
+                ) from error
             actual_crc = zlib.crc32(raw) & 0xffffffff
             if len(raw) != raw_length or actual_crc != checksum:
                 raise RuntimeError(
@@ -352,6 +358,9 @@ def test_reborn_devfile(host):
         status, downloaded = devfile_request(host, b"G", raw_path)
         if status or downloaded != raw:
             raise RuntimeError(f"HBCF raw download mismatch: {status}")
+        status, downloaded = devfile_request(host, b"G", framed_path)
+        if status or downloaded != framed:
+            raise RuntimeError(f"HBCF raw download of framed-upload file mismatch: {status}")
         status, downloaded = devfile_get_framed(host, framed_path, compress=True)
         if status or downloaded != framed:
             raise RuntimeError(f"HBCF framed download mismatch: {status}")
@@ -420,6 +429,8 @@ def main():
     parser.add_argument("--sd-image", type=Path, help="Clone an existing private SD image into the test profile")
     parser.add_argument("--dolphin", type=Path, required=True, help="Dolphin executable")
     parser.add_argument("--output", type=Path, required=True, help="New result directory, including its private profile")
+    parser.add_argument("--startup-timeout", type=float, default=40,
+                        help="Seconds to wait for the guest listener (default: 40)")
     args = parser.parse_args()
     if args.reborn_file and not args.sd_image:
         parser.error("--reborn-file requires --sd-image")
@@ -473,7 +484,7 @@ def main():
                     "-C",f"Dolphin.Core.WiiSDCard={'True' if args.sd_image else 'False'}"],
                     stdout=output_log, stderr=subprocess.STDOUT)
     try:
-        deadline = time.monotonic()+40
+        deadline = time.monotonic() + args.startup_timeout
         while time.monotonic()<deadline:
             if process.poll() is not None:
                 raise RuntimeError("Dolphin exited before the HBC listener became ready")
