@@ -1,8 +1,11 @@
 # Wii Remote startup review
 
-The user reported that two HBC Rust DOLs did not accept Wii Remote input on a
-physical Wii. GameCube input worked. Startup also appeared slow without the
-GameCube controller. These observations do not identify a cause.
+The user reported that HBC Rust did not accept Wii Remote input on a physical
+Wii, and that startup appeared slow. An earlier report said GameCube input
+worked. The user later clarified that the Wii used for the latest test has no
+GameCube ports. We do not know whether the GameCube test used the same console
+or build, so it is not a baseline for the latest failure. These observations
+do not identify a cause.
 
 The local HBC Reborn C source configures the data format and pointer resolution
 for each of four channels, then sets the idle timeout. Rust now attempts each of
@@ -54,8 +57,10 @@ transfer; the user's observation establishes the subsequent behavior.
 The Bluetooth and network causes are not yet known. Dolphin's successful
 emulated Remote test does not establish physical adapter, pairing, or network
 startup behavior. Preserve the Wii state and obtain the Remote light behavior,
-controller availability, network indicator, and startup diagnostics before
-attributing either failure to a specific code path.
+pairing state, network indicator, and startup diagnostics before attributing
+either failure to a specific code path. The user did not report the Remote
+light or pairing state. Do not treat the older GameCube input report as proof
+that a GameCube controller worked on this console.
 
 ## 2026-11-25 input parity correction
 
