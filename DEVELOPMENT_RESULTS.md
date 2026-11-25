@@ -127,6 +127,26 @@ The user supplied a macOS hang report for Dolphin 2609a (PID 60570), unresponsiv
 
 Source tracing shows the recovery worker calls `ogc_system::exit(0)`. When the reload stub is present, `sys_exit_to_loader` calls `sys_reset_system(SYS_SHUTDOWN, 0, 0)` before jumping to `0x80001800`. The hang report has no guest reset-stage trace. Exact cause is unconfirmed; recovery remains failed and open. Do not repeat the upload until instrumentation or a reviewed route change can distinguish the guest reset stages. No physical Wii or NAND was modified. Evidence: `docs/review/evidence/recovery-validation-dolphin-2026-10-22/`.
 
+### Current recovery route follow-up — 2026-11-25
+
+The failure above tested HBC revision `6ebac95` with a modified local worktree
+and libogc-rs revision `e716e77`. It is not a test of the current branch.
+Current source in `src/platform/diagnostics.rs` uses
+`SYS_RETURNTOMENU` in the `recovery-validation` build and expects Priiloader to
+return to HBC. The earlier failure used `ogc_system::exit(0)`, which follows the
+reload-stub route. The current route has no passing Dolphin evidence in this
+checkout, so the earlier failure does not prove that the current route fails,
+and it does not qualify the current route for upload.
+
+The only DOL in this checkout's `target` is `target/hbc-rs.dol` (2,578,368
+bytes; SHA-256
+`aefca5df6778a91145f49998bc382e8a2f3060fcd0c8fa7477eed99c76958f01`). No
+matching build manifest is present in `target`, so its source revision and
+build features are not established here. A new build and exact-DOL recovery
+test are still required before Wii upload. At this check, the SSD had about
+2 MB free. The large contents of `target` are saved Dolphin run data; there
+were no older DOL files to remove, and the run data was left intact.
+
 ## DRY cleanup — 2026-10-22
 
 The six approved cleanup items are implemented. Existing worktree changes were
