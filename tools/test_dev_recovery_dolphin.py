@@ -6,6 +6,7 @@ cooperative-only. This script performs no Wii upload or physical device action.
 """
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 import shutil
@@ -23,6 +24,7 @@ from test_network_gdb_recovery_dolphin import connect, ready, arm, paused, check
 from dev_report_receiver import ReportReceiver
 from dolphin_test_support import Debugger, installed_title, verified_artifact, write_dolphin_config
 from return_stub import bundled as validated_stub
+from test_channel_wad_dolphin import capture_screenshot
 
 
 def verify_stub_publication(elf):
@@ -113,7 +115,7 @@ def main():
     title = installed_title(profile, args.return_title) if args.return_title else None
     config = profile / 'Config'
     config.mkdir()
-    write_dolphin_config(config, '[Core]\nEnableCheats=True\nCPUThread=False\nWiiSDCard=False\n[Interface]\nConfirmStop=False\nUsePanicHandlers=False\n')
+    write_dolphin_config(config, '[Core]\nEnableCheats=True\nCPUThread=False\nWiiSDCard=False\n[Interface]\nConfirmStop=False\nUsePanicHandlers=False\n[Input]\nBackgroundInput=True\n[General]\nHotkeysRequireFocus=False\n')
     log = (OUT / 'dolphin-console.log').open('w')
     result = {'dol': str(DOL), 'sha256': build, 'deadline_ms': DEADLINE_MS, 'profile': str(profile), 'success': False,
               'stub_identity': stub_identity, 'stub_execution_verified': False,
@@ -129,8 +131,18 @@ def main():
     process = None
     emulator = None
     hbc = None
+    screenshot_fd = None
 
     try:
+        if title is not None:
+            (config / 'Hotkeys.ini').write_text(
+                '[Hotkeys]\nDevice = Pipe/0/recovery-screenshot\n'
+                'General/Take Screenshot = `Button Y`\n')
+            pipes = profile / 'Pipes'
+            pipes.mkdir()
+            pipe = pipes / 'recovery-screenshot'
+            os.mkfifo(pipe, 0o600)
+            screenshot_fd = os.open(pipe, os.O_RDWR | os.O_NONBLOCK)
         process = subprocess.Popen(['/Applications/Dolphin.app/Contents/MacOS/Dolphin', '-d', '-u', str(profile), '-e', str(DOL),
             '-C', f'Dolphin.General.GDBPort={DEBUG_PORT}', '-C', 'Dolphin.Core.EnableCheats=True',
             '-C', 'Dolphin.Core.PauseOnPanic=False', '-C', 'Logger.Options.WriteToFile=True',
@@ -546,23 +558,12 @@ def main():
                 (OUT / 'installed-title-readiness.json').write_text(ready_check.stdout)
                 result['installed_title_readiness_passed'] = ready_check.returncode == 0
                 result['installed_title_readiness_stderr'] = ready_check.stderr
-                # Stop only this emulator and retain the actual VI-selected
-                # framebuffer. This is historical evidence for visual review.
-                emulator.sendall(b'\x03')
-                result['returned_screen_stop'] = debugger.packet(5)
-                vi = struct.unpack('>40H', memory(0xcc002000, 80))
-                scale = 5 if vi[14] & 0x1000 else 0
-                top = (((vi[14] & 0xff) << 16) | vi[15]) << scale
-                bottom = (((vi[18] & 0xff) << 16) | vi[19]) << scale
-                width = (vi[36] >> 8) * 16
-                address = min(top, bottom) | 0x80000000
-                if width != 640 or (vi[36] & 0xff) not in (40, 80) or not 0x80000000 <= address < 0x81700000:
-                    raise RuntimeError('Returned HBC has an unsupported VI framebuffer layout')
-                frame = memory(address, width * 480 * 2)
-                from xfb_capture import summarize_yuyv_luma
-                result['returned_screen'] = summarize_yuyv_luma(frame, width, 480)
-                (OUT / 'returned-hbc.pgm').write_bytes(b'P5\n640 480\n255\n' + frame[::2])
-                result['returned_hbc_screen_verified'] = True
+                # Use Dolphin's screenshot hotkey while the returned title
+                # runs. The GDB memory reader cannot read VI MMIO on this build.
+                if not result['installed_title_readiness_passed']:
+                    raise RuntimeError('Installed title failed the HBC upload-readiness check')
+                result['returned_hbc_screenshot'] = str(
+                    capture_screenshot(screenshot_fd, profile / 'ScreenShots', OUT))
                 result['hbc_return_verified'] = result['installed_title_readiness_passed']
                 result['validation_scope'] = 'installed-title-entry-and-upload-readiness'
                 if not result['hbc_return_verified']:
@@ -595,6 +596,8 @@ def main():
                 result['failure_inspection_error'] = str(inspection_error)
         print('FAIL:', error, flush=True)
     finally:
+        if screenshot_fd is not None:
+            os.close(screenshot_fd)
         if receiver is not None:
             try:
                 receiver.close()
