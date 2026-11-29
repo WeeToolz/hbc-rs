@@ -63,7 +63,7 @@ def main():
     parser.add_argument('--host', required=True)
     parser.add_argument('--sdk-root', type=Path,
                         help='libogc-rs checkout that built the DOL')
-    parser.add_argument('--mode', choices=('probe', 'network', 'ack-normal', 'ack-watchdog', 'ack-withheld', 'ack-invalid', 'ack-partial', 'wiiload-normal', 'wiiload-watchdog', 'invalid-args', 'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero', 'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention', 'finish-wait', 'reset-stages', 'reset-stub-corrupt', 'reset-stub-entry'), required=True)
+    parser.add_argument('--mode', choices=('probe', 'network', 'ack-normal', 'ack-watchdog', 'ack-withheld', 'ack-invalid', 'ack-partial', 'wiiload-normal', 'wiiload-watchdog', 'wiiload-mismatch', 'invalid-args', 'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero', 'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention', 'finish-wait', 'reset-stages', 'reset-stub-corrupt', 'reset-stub-entry'), required=True)
     parser.add_argument('--deadline-ms', type=int, default=30000)
     parser.add_argument('--debug-port', type=int, default=55286)
     parser.add_argument('--return-title', help='Verify full return to this already installed title in the private NAND copy; reset-stub-entry only')
@@ -130,18 +130,20 @@ def main():
     if args.mode in trace_modes:
         result['stub_publication_instruction_paths'] = verify_stub_publication(ELF)
     receiver = None
-    wiiload_modes = {'wiiload-normal', 'wiiload-watchdog'}
+    wiiload_modes = {'wiiload-normal', 'wiiload-watchdog', 'wiiload-mismatch'}
     ack_modes = {'ack-normal', 'ack-watchdog', 'ack-withheld', 'ack-invalid', 'ack-partial'} | wiiload_modes
     ack_watchdog = {'ack-watchdog', 'ack-withheld', 'ack-invalid', 'ack-partial', 'wiiload-watchdog'}
     report_modes = ack_modes | {'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention'}
     startup_modes = {'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero'}
     wiiload = None
     wiiload_log = None
+    mismatch = args.mode == 'wiiload-mismatch'
     if args.mode in wiiload_modes:
         wiiload_log = (OUT / 'wiiload.log').open('w')
         wiiload = subprocess.Popen([
             str(ROOT / 'Devtools/Wiiload-rs/target/release/wiiload-rs'),
-            'listen-report', HOST, '4298', 'network-dev-recovery', build,
+            'listen-report', HOST, '4298',
+            'other-run' if mismatch else 'network-dev-recovery', build,
             str(OUT / 'wiiload-report'),
         ], stdout=wiiload_log, stderr=wiiload_log)
         ready_deadline = time.monotonic() + 10
@@ -620,7 +622,18 @@ def main():
                 result['ack_sent'] = receiver.ack_sent
                 if receiver.ack_sent != (args.mode != 'ack-withheld'):
                     raise RuntimeError('Unexpected acknowledgment state')
-        if wiiload is not None:
+        if mismatch:
+            code = wiiload.wait(timeout=10)
+            log_text = (OUT / 'wiiload.log').read_text()
+            output = OUT / 'wiiload-report'
+            report = number('OGC_DEV_REPORT_RESULT')
+            report = int.from_bytes(report.to_bytes(4, 'big'), 'big', signed=True)
+            if (code != 6 or 'report identity mismatch: run_id=network-dev-recovery' not in log_text
+                    or (output / 'report.wir').exists() or (output / 'result.json').exists()
+                    or report not in (-32, -110)):
+                raise RuntimeError(f'Expected final report rejection without acknowledgment: {code=}, {report=}, {log_text=}')
+            result['wiiload_rejection'] = {'exit_code': code, 'report_result': report}
+        elif wiiload is not None:
             code = wiiload.wait(timeout=10)
             if code != 0:
                 raise RuntimeError(f'Wiiload receiver failed: {code}')
