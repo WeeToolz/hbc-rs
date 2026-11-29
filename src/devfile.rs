@@ -134,6 +134,7 @@ pub fn strip_directory_slash(path: &[u8]) -> &[u8] {
 }
 
 /// Match Reborn's active-device `:/apps/` prefix for its quiet refresh timer.
+#[cfg(any(test, target_arch = "powerpc"))]
 pub(crate) fn active_apps_path(active_device: &[u8], device: &[u8], path: &[u8]) -> bool {
     device.eq_ignore_ascii_case(active_device)
         && path

@@ -210,6 +210,7 @@ struct ReportIdentity {
 const PROGRESS_TEXT_LIMIT: usize = 256;
 const RECOVERY_THREAD_PRIORITY: u8 = 127;
 
+#[cfg(any(test, feature = "recovery-validation", feature = "recovery-scan-validation"))]
 fn recovery_validation_is_armed(thread: usize, stage: usize) -> bool {
     thread != 0 && stage == 1
 }
@@ -419,6 +420,7 @@ mod wii {
 
     /// Deliberately stop main-thread progress after arming the watchdog.
     /// This entry point is present only in the focused recovery-validation build.
+    #[cfg(feature = "recovery-validation")]
     pub fn hold_for_recovery_validation() -> Result<(), i32> {
         if !super::recovery_validation_is_armed(
             RECOVERY_THREAD.load(Ordering::Acquire),
@@ -1276,9 +1278,11 @@ mod tests {
     #[test]
     fn recovery_thread_priority_exceeds_hbc_worker_priorities() {
         assert_eq!(RECOVERY_THREAD_PRIORITY, 127);
-        assert!(RECOVERY_THREAD_PRIORITY > 64); // HBC main thread
-        assert!(RECOVERY_THREAD_PRIORITY > 48); // Wiiload receiver
-        assert!(RECOVERY_THREAD_PRIORITY > 62); // storage workers
+        const {
+            assert!(RECOVERY_THREAD_PRIORITY > 64); // HBC main thread
+            assert!(RECOVERY_THREAD_PRIORITY > 48); // Wiiload receiver
+            assert!(RECOVERY_THREAD_PRIORITY > 62); // storage workers
+        }
     }
 
     #[test]

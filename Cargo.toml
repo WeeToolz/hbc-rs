@@ -12,7 +12,7 @@ required-features = ["emulator-acceptance"]
 
 [features]
 emulator-acceptance = []
-startup-diagnostics = []
+startup-diagnostics = ["dep:ogc-report-protocol"]
 hbck-diagnostics = []
 recovery-validation = ["startup-diagnostics"]
 recovery-scan-validation = ["startup-diagnostics"]
@@ -23,7 +23,7 @@ debugger-usb-gecko = ["dep:libdb-sys"]
 debugger-network = ["dep:libdb-sys", "libdb-sys/wii-network"]
 
 [dependencies]
-ogc-report-protocol = { path = "../libogc-rs/crates/core/ogc-report-protocol" }
+ogc-report-protocol = { path = "../libogc-rs/crates/core/ogc-report-protocol", optional = true }
 crc32fast = { version = "1.5.0", default-features = false }
 fontdue = { version = "0.9.4", default-features = false, features = ["hashbrown"] }
 miniz_oxide = { version = "0.8.9", default-features = false, features = ["with-alloc"] }

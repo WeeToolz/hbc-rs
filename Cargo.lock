@@ -291,7 +291,9 @@ dependencies = [
 name = "ogc-exi-sys"
 version = "0.1.0"
 dependencies = [
+ "ogc-cache",
  "ogc-irq",
+ "ogc-lwp-driver",
  "ogc-sys",
 ]
 
