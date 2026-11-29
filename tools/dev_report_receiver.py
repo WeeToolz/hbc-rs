@@ -5,8 +5,11 @@ import threading
 
 
 class ReportReceiver:
-    def __init__(self, host, port, mode):
+    def __init__(self, host, port, mode, *, identity=None, send_ack=False):
         self.mode = mode
+        self.identity = identity
+        self.send_ack = send_ack
+        self.ack_sent = False
         self.progress = []
         self.final = None
         self.error = None
@@ -60,10 +63,17 @@ class ReportReceiver:
                     if version != 2 or length > 32768 or stats_len != 36 or any(header[12:24]):
                         raise ValueError('Invalid final report layout')
                     self.final = (flags, header[28:92].rstrip(b'\0'), header[92:156], self._read(length), self._read(stats_len))
+                    if self.identity is not None:
+                        if flags != 8:
+                            raise ValueError('Expected a final report acknowledgment request')
+                        self.validate(*self.identity, self.mode)
+                        if self.send_ack:
+                            self.connection.sendall(b'WIA1')
+                            self.ack_sent = True
                     return
                 else:
                     raise ValueError('Unknown report magic')
-        except (OSError, EOFError, ValueError) as error:
+        except (OSError, EOFError, ValueError, RuntimeError) as error:
             self.error = str(error)
 
     def finish(self):
@@ -88,7 +98,7 @@ class ReportReceiver:
             sequence, stage, _, progress_run, progress_build, _ = record
             if sequence != index or stage != 0 or progress_run != run.encode() or progress_build != build.encode():
                 raise RuntimeError('Progress identity, sequence, or stage mismatch')
-        should_pass = mode == 'return-zero'
+        should_pass = mode in ('return-zero', 'ack-normal')
         expected = b'PASS summary passes=1 fails=0\n' if should_pass else b'FAIL summary passes=0 fails=1\n'
         if expected not in text or (not should_pass and b'PASS summary' in text):
             raise RuntimeError('Final report did not preserve application failure or log loss')

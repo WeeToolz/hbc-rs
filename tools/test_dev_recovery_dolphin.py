@@ -18,7 +18,7 @@ import tempfile
 import time
 
 ROOT = Path('/Volumes/SSD/WiiDev')
-TOOLS = ROOT / 'RustPorts/hbc-rs/tools'
+TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 from test_network_gdb_recovery_dolphin import connect, ready, arm, paused, check_diagnostics
 from dev_report_receiver import ReportReceiver
@@ -61,7 +61,9 @@ def main():
     parser.add_argument('--elf', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--host', required=True)
-    parser.add_argument('--mode', choices=('probe', 'network', 'invalid-args', 'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero', 'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention', 'finish-wait', 'reset-stages', 'reset-stub-corrupt', 'reset-stub-entry'), required=True)
+    parser.add_argument('--sdk-root', type=Path,
+                        help='libogc-rs checkout that built the DOL')
+    parser.add_argument('--mode', choices=('probe', 'network', 'ack-normal', 'ack-watchdog', 'ack-withheld', 'invalid-args', 'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero', 'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention', 'finish-wait', 'reset-stages', 'reset-stub-corrupt', 'reset-stub-entry'), required=True)
     parser.add_argument('--deadline-ms', type=int, default=30000)
     parser.add_argument('--debug-port', type=int, default=55286)
     parser.add_argument('--return-title', help='Verify full return to this already installed title in the private NAND copy; reset-stub-entry only')
@@ -83,7 +85,11 @@ def main():
     for port in ports:
         with socket.socket() as check:
             check.bind(('127.0.0.1' if port == DEBUG_PORT else HOST, port))
-    names, build, manifest = verified_artifact(DOL, ELF, ROOT)
+    sibling_sdk = TOOLS.parents[1] / 'libogc-rs'
+    sdk_root = args.sdk_root
+    if sdk_root is None and (sibling_sdk / 'Cargo.toml').is_file():
+        sdk_root = sibling_sdk
+    names, build, manifest = verified_artifact(DOL, ELF, ROOT, sdk_root=sdk_root)
     stub_identity = validated_stub()
     required = ['main', 'OGC_DEV_STATE', 'OGC_DEV_REPORT_RESULT', 'OGC_DEV_ENTRY_STAGE', 'OGC_DEV_ENTRY_RESULT', 'ogc_system_sys::sys_exit_to_loader', 'ogc_system_sys::dev::STUB_SAVED']
     if args.mode != 'network':
@@ -123,10 +129,16 @@ def main():
     if args.mode in trace_modes:
         result['stub_publication_instruction_paths'] = verify_stub_publication(ELF)
     receiver = None
-    report_modes = {'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention'}
+    ack_modes = {'ack-normal', 'ack-watchdog', 'ack-withheld'}
+    ack_watchdog = {'ack-watchdog', 'ack-withheld'}
+    report_modes = ack_modes | {'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention'}
     startup_modes = {'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero'}
     if args.mode in report_modes:
-        receiver = ReportReceiver(HOST, 4298, args.mode)
+        receiver = ReportReceiver(
+            HOST, 4298, args.mode,
+            identity=(build, 'network-dev-recovery') if args.mode in ack_modes else None,
+            send_ack=args.mode in ack_modes - {'ack-withheld'},
+        )
         receiver.start()
     process = None
     emulator = None
@@ -166,11 +178,13 @@ def main():
         print('Initial emulator stop:', command('?'), flush=True)
         arguments = ('hbc-rs.dol\0--report=' + HOST + ':4298\0--run-id=network-dev-recovery\0--build-id=' + build
                 + '\0--recovery-reset-ms=' + str(DEADLINE_MS) + '\0\0').encode('ascii')
+        if args.mode in ack_modes:
+            arguments = arguments[:-1] + b'--report-ack-v1\0\0'
         if args.mode in ('return-error',):
             arguments = arguments[:-1] + b'--dev-probe-fail\0\0'
         if args.mode in ('log-overflow', 'log-contention'):
             arguments = arguments[:-1] + b'--dev-probe-log-overflow\0\0' if args.mode == 'log-overflow' else arguments
-        if args.mode in {'probe', 'report-disconnect', 'report-stall'} | trace_modes:
+        if args.mode in {'probe', 'report-disconnect', 'report-stall'} | trace_modes | ack_watchdog:
             arguments = arguments[:-1] + b'--dev-probe-stall\0--dev-probe-screen\0\0'
         if args.mode == 'reset-stub-entry':
             arguments = arguments[:-1] + b'--dev-probe-trace-stub-entry\0\0'
@@ -342,8 +356,8 @@ def main():
             result['state_at_deadline'] = number('OGC_DEV_STATE')
             report = number('OGC_DEV_REPORT_RESULT')
             result['report_result'] = report - 2 ** 32 if report >= 2 ** 31 else report
-            expected_exit = -124 if args.mode in ('report-disconnect', 'report-stall') else -7 if args.mode == 'return-error' else 0 if args.mode in report_modes or args.mode == 'finish-wait' else -124
-            if result['exit_status'] != expected_exit or (args.mode not in report_modes and args.mode != 'finish-wait' and result['state_at_deadline'] != 2):
+            expected_exit = -124 if args.mode in {'report-disconnect', 'report-stall'} | ack_watchdog else -7 if args.mode == 'return-error' else 0 if args.mode in report_modes or args.mode == 'finish-wait' else -124
+            if result['exit_status'] != expected_exit or ((args.mode not in report_modes or args.mode in ack_watchdog) and args.mode != 'finish-wait' and result['state_at_deadline'] != 2):
                 raise RuntimeError('The independent deadline did not cause the loader exit')
             if args.mode not in report_modes and args.mode != 'finish-wait' and (result['report_result'] >= 0 or result['report_result'] == -(2 ** 31)):
                 raise RuntimeError('The intended closed-report-endpoint failure was not observed')
@@ -576,8 +590,15 @@ def main():
             if args.mode in ('report-disconnect', 'report-stall', 'finish-wait'):
                 if result['report_result_after_finish'] >= 0 or result['report_result_after_finish'] == -(2 ** 31):
                     raise RuntimeError('Failed report did not publish a final failure')
+            elif args.mode == 'ack-withheld':
+                if result['report_result_after_finish'] != -110:
+                    raise RuntimeError('Missing acknowledgment did not time out')
             elif result['report_result_after_finish'] != 0:
                 raise RuntimeError('Report delivery failed')
+            if args.mode in ack_modes:
+                result['ack_sent'] = receiver.ack_sent
+                if receiver.ack_sent != (args.mode != 'ack-withheld'):
+                    raise RuntimeError('Unexpected acknowledgment state')
         result['success'] = True
         print(f"PASS: {args.mode} {result['validation_scope']}; HBC return verified={result['hbc_return_verified']}", flush=True)
     except Exception as error:
@@ -619,6 +640,13 @@ def main():
                 result['cleanup'] = 'forced-kill'
                 result['success'] = False
         log.close()
+        if args.mode in ack_modes:
+            try:
+                shutil.rmtree(profile)
+                result['private_profile_removed'] = True
+            except OSError as error:
+                result['profile_cleanup_error'] = str(error)
+                result['success'] = False
         (OUT / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
     return 0 if result['success'] else 1
 
