@@ -63,7 +63,7 @@ def main():
     parser.add_argument('--host', required=True)
     parser.add_argument('--sdk-root', type=Path,
                         help='libogc-rs checkout that built the DOL')
-    parser.add_argument('--mode', choices=('probe', 'network', 'ack-normal', 'ack-watchdog', 'ack-withheld', 'invalid-args', 'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero', 'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention', 'finish-wait', 'reset-stages', 'reset-stub-corrupt', 'reset-stub-entry'), required=True)
+    parser.add_argument('--mode', choices=('probe', 'network', 'ack-normal', 'ack-watchdog', 'ack-withheld', 'ack-invalid', 'ack-partial', 'wiiload-normal', 'wiiload-watchdog', 'invalid-args', 'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero', 'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention', 'finish-wait', 'reset-stages', 'reset-stub-corrupt', 'reset-stub-entry'), required=True)
     parser.add_argument('--deadline-ms', type=int, default=30000)
     parser.add_argument('--debug-port', type=int, default=55286)
     parser.add_argument('--return-title', help='Verify full return to this already installed title in the private NAND copy; reset-stub-entry only')
@@ -84,6 +84,7 @@ def main():
     ports = (2828, 4299, 4298, DEBUG_PORT) if args.mode == 'network' else (4298, DEBUG_PORT)
     for port in ports:
         with socket.socket() as check:
+            check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             check.bind(('127.0.0.1' if port == DEBUG_PORT else HOST, port))
     sibling_sdk = TOOLS.parents[1] / 'libogc-rs'
     sdk_root = args.sdk_root
@@ -129,11 +130,30 @@ def main():
     if args.mode in trace_modes:
         result['stub_publication_instruction_paths'] = verify_stub_publication(ELF)
     receiver = None
-    ack_modes = {'ack-normal', 'ack-watchdog', 'ack-withheld'}
-    ack_watchdog = {'ack-watchdog', 'ack-withheld'}
+    wiiload_modes = {'wiiload-normal', 'wiiload-watchdog'}
+    ack_modes = {'ack-normal', 'ack-watchdog', 'ack-withheld', 'ack-invalid', 'ack-partial'} | wiiload_modes
+    ack_watchdog = {'ack-watchdog', 'ack-withheld', 'ack-invalid', 'ack-partial', 'wiiload-watchdog'}
     report_modes = ack_modes | {'return-zero', 'return-error', 'report-disconnect', 'report-stall', 'log-overflow', 'log-contention'}
     startup_modes = {'watchdog-error', 'watchdog-zero', 'arm-timeout', 'reporter-error', 'reporter-zero'}
-    if args.mode in report_modes:
+    wiiload = None
+    wiiload_log = None
+    if args.mode in wiiload_modes:
+        wiiload_log = (OUT / 'wiiload.log').open('w')
+        wiiload = subprocess.Popen([
+            str(ROOT / 'Devtools/Wiiload-rs/target/release/wiiload-rs'),
+            'listen-report', HOST, '4298', 'network-dev-recovery', build,
+            str(OUT / 'wiiload-report'),
+        ], stdout=wiiload_log, stderr=wiiload_log)
+        ready_deadline = time.monotonic() + 10
+        while time.monotonic() < ready_deadline:
+            if 'report listener ready' in (OUT / 'wiiload.log').read_text():
+                break
+            if wiiload.poll() is not None:
+                raise RuntimeError('Wiiload receiver exited before readiness')
+            time.sleep(.05)
+        else:
+            raise RuntimeError('Wiiload receiver did not become ready')
+    elif args.mode in report_modes:
         receiver = ReportReceiver(
             HOST, 4298, args.mode,
             identity=(build, 'network-dev-recovery') if args.mode in ack_modes else None,
@@ -590,15 +610,29 @@ def main():
             if args.mode in ('report-disconnect', 'report-stall', 'finish-wait'):
                 if result['report_result_after_finish'] >= 0 or result['report_result_after_finish'] == -(2 ** 31):
                     raise RuntimeError('Failed report did not publish a final failure')
-            elif args.mode == 'ack-withheld':
-                if result['report_result_after_finish'] != -110:
-                    raise RuntimeError('Missing acknowledgment did not time out')
+            elif args.mode in ('ack-withheld', 'ack-invalid', 'ack-partial'):
+                expected = -71 if args.mode == 'ack-invalid' else -110
+                if result['report_result_after_finish'] != expected:
+                    raise RuntimeError('Invalid or missing acknowledgment returned the wrong error')
             elif result['report_result_after_finish'] != 0:
                 raise RuntimeError('Report delivery failed')
             if args.mode in ack_modes:
                 result['ack_sent'] = receiver.ack_sent
                 if receiver.ack_sent != (args.mode != 'ack-withheld'):
                     raise RuntimeError('Unexpected acknowledgment state')
+        if wiiload is not None:
+            code = wiiload.wait(timeout=10)
+            if code != 0:
+                raise RuntimeError(f'Wiiload receiver failed: {code}')
+            saved = json.loads((OUT / 'wiiload-report/result.json').read_text())
+            wire = (OUT / 'wiiload-report/report.wir').read_bytes()
+            expected = 'PASS summary passes=1 fails=0' if args.mode == 'wiiload-normal' else 'FAIL summary passes=0 fails=1'
+            if saved['probe_run_id'] != 'network-dev-recovery' or saved['probe_build_id'] != build or expected.encode() not in wire:
+                raise RuntimeError('Saved Wiiload report has wrong identity or summary')
+            report = number('OGC_DEV_REPORT_RESULT')
+            if report != 0:
+                raise RuntimeError(f'Wii reporter did not receive acknowledgment: {report:#x}')
+            result['wiiload_report'] = {'bytes': len(wire), 'run_id': saved['probe_run_id'], 'build_id': saved['probe_build_id'], 'summary': saved['probe_summary'], 'report_result': report}
         result['success'] = True
         print(f"PASS: {args.mode} {result['validation_scope']}; HBC return verified={result['hbc_return_verified']}", flush=True)
     except Exception as error:
@@ -619,6 +653,11 @@ def main():
     finally:
         if screenshot_fd is not None:
             os.close(screenshot_fd)
+        if wiiload is not None:
+            if wiiload.poll() is None:
+                wiiload.terminate()
+                wiiload.wait(timeout=5)
+            wiiload_log.close()
         if receiver is not None:
             try:
                 receiver.close()

@@ -68,7 +68,8 @@ class ReportReceiver:
                             raise ValueError('Expected a final report acknowledgment request')
                         self.validate(*self.identity, self.mode)
                         if self.send_ack:
-                            self.connection.sendall(b'WIA1')
+                            reply = b'BAD!' if self.mode == 'ack-invalid' else b'WI' if self.mode == 'ack-partial' else b'WIA1'
+                            self.connection.sendall(reply)
                             self.ack_sent = True
                     return
                 else:
