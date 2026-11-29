@@ -1,0 +1,22 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-x86_64",
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/private/tmp/hbc-rs-mxml-cdata-profile-r3",
+    "-e",
+    "/private/tmp/reborn_mxml_cdata_probe.dol"
+  ],
+  "source_sha256": "9856a967971751d295ee0d3e8f23bd64d488f3a666684bf72c1c5eb39f255213",
+  "dol_sha256": "45d663cdf723fd46fa96e0ea3f68ccdd64357527a35a6338a4c02fc950cb139d",
+  "completion_marker": true,
+  "records": [
+    "21:43:154 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_CDATA index=0 value=first",
+    "21:43:158 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_CDATA index=1 value=first",
+    "21:43:160 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_CDATA index=2 value=<none>",
+    "21:43:162 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_CDATA index=3 value=last"
+  ],
+  "success": false
+}

@@ -1,0 +1,14 @@
+{
+  "sha256": "533d58646b9124d9cec5db01eb91409cd2f7ba568e2731eaf758b18447b31122",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-uta36f81",
+  "sd_fixture": "/private/tmp/hbc-rs/hbc-production-acceptance-uta36f81/Load/WiiSDSync/acceptance",
+  "theme_fixture": "/private/tmp/hbc-rs/hbc-production-acceptance-uta36f81/Load/WiiSDSync/apps/ThemeProbe",
+  "cases": [
+    {
+      "case": "fat-storage-api",
+      "success": false,
+      "error": "Emulator debugger response timed out"
+    }
+  ],
+  "success": false
+}

@@ -1,0 +1,12 @@
+{
+  "sha256": "0fd2eeed0abbc1a373fa1b92ea6cd0bc3586357c8f714b758a1ea0cef4afe1ae",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-duu4fjl1",
+  "cases": [
+    {
+      "case": "catalog",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    }
+  ],
+  "success": false
+}

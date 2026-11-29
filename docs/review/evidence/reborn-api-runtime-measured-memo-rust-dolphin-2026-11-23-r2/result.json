@@ -1,0 +1,12 @@
+{
+  "sha256": "f05638da3de4a27cff4c25b8fcd22e25e1335e09ce1efe433d69b7126add0057",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-trnebxox",
+  "cases": [
+    {
+      "case": "runtime-measured-memo-api",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

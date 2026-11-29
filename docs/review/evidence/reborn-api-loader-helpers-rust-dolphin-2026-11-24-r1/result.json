@@ -1,0 +1,15 @@
+{
+  "sha256": "6eb4bc11448d6d8c9acc9dd713d825e3794be09f30953c06fa69910ef111d76e",
+  "dolphin_arch": "x86_64",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-9yd7cclg",
+  "sd_fixture": null,
+  "theme_fixture": null,
+  "cases": [
+    {
+      "case": "loader-helpers",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    }
+  ],
+  "success": false
+}

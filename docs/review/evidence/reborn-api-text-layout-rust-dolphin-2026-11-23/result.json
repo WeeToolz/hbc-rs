@@ -1,0 +1,12 @@
+{
+  "sha256": "23507bc3a2778b4a74bc2db78dbe87e2273bc6c5ac6243a086f9db9b353ca699",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-99_jz2gr",
+  "cases": [
+    {
+      "case": "text-layout-api",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

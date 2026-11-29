@@ -1,0 +1,14 @@
+{
+  "sha256": "c38a572e3ac409872473765fba7da6fec03e2e3d1e190636d88c6339d2d9c537",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-8y4hzlus",
+  "sd_fixture": "/private/tmp/hbc-rs/hbc-production-acceptance-8y4hzlus/Load/WiiSDSync/acceptance",
+  "cases": [
+    {
+      "case": "fat-storage-api",
+      "success": false,
+      "result": 4294967284,
+      "error": "Production acceptance failed: 0xfffffff4"
+    }
+  ],
+  "success": false
+}

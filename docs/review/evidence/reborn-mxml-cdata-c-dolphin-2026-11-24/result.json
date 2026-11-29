@@ -1,0 +1,17 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-x86_64",
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/private/tmp/hbc-rs-mxml-cdata-profile",
+    "-e",
+    "/private/tmp/reborn_mxml_cdata_probe.dol"
+  ],
+  "source_sha256": "55059ae9be36fa03bdf04661708c70e811f578b8744b60a6c1b7e5cff0571c25",
+  "dol_sha256": "1c9dd5bea951a3a55debdd5f2d09970cdc6fd5c46db9ddcf4b67c750ec9b1a35",
+  "completion_marker": false,
+  "records": [],
+  "success": false
+}

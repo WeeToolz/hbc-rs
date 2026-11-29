@@ -1,0 +1,22 @@
+{
+  "dol_sha256": "12e862b0869e2fca6ce750f9f39c31b669f4a6b74f301ed8207a477fe84fbda4",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_netlog": true,
+  "reborn_file": false,
+  "reborn_netlog_result": {
+    "set": "192.168.1.52:4407",
+    "cleared": true
+  },
+  "cases": [
+    {
+      "case": "reborn-netlog",
+      "success": true,
+      "result": 0
+    }
+  ]
+}

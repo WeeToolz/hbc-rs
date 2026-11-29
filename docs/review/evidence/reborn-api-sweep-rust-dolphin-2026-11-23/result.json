@@ -1,0 +1,117 @@
+{
+  "sha256": "61c9fdd578d26f1d6b9af0c67ee4f4afc21d7dd719e0133d0720ba3ffc6f1f75",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-ij5gl4sf",
+  "cases": [
+    {
+      "case": "launch-dol",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "launch-elf",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "settings-state",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "wiiload-header",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "wiiload-policy",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "wiiload-zip",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "wiiload-controller",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "metadata-date",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "metadata-update",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "metadata-settings",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "metadata-theme",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "metadata-app",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "catalog",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "theme-package",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "loader-helpers",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "app-controller",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "storage-volumes",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "app-deletion",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "input-policy",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "input-mapping",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "render-hit-test",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    },
+    {
+      "case": "disc-stop",
+      "success": false,
+      "error": "Dolphin exited before debugger startup"
+    }
+  ],
+  "success": false
+}

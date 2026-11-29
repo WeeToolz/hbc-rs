@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "package": "hbc-rs",
+  "target": "emulator-acceptance",
+  "target_triple": "powerpc-nintendo-none",
+  "profile": "release",
+  "features": [
+    "emulator-acceptance"
+  ],
+  "dol_bytes": 2771936,
+  "dol_sha256": "1d8d51acfaeec5113f415ac6109ae8c22319858f7b7fc6450170902b88bdbf48",
+  "source_revision": "164576ba2d57507c0fbc16ea66282316b598101b",
+  "sdk_revision": "b25827a6c49b8dbe2d6c2f901aadaaec670f86c3"
+}

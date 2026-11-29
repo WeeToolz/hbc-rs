@@ -1,0 +1,22 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/reborn-date-c/probe-boundaries.dol",
+  "sha256": "1b512d19ae8cbde201114f8bb6b9c6aad25b5ea4ed44d0a64d3ff70c39da998e",
+  "physical_wii_tested": false,
+  "expected_date_cases": 27,
+  "expected_update_cases": 8,
+  "success": false,
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/private/tmp/hbc-rs/hbc-date-c-dpgh7s41",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/reborn-date-c/probe-boundaries.dol"
+  ],
+  "dolphin_exit_code": -6,
+  "records": [],
+  "update_records": [],
+  "record_count": 0,
+  "update_record_count": 0,
+  "error": "Dolphin did not emit the complete C probe result set"
+}

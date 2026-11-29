@@ -1,0 +1,13 @@
+{
+  "sha256": "de3a3a74c1420a3888ce1b20e92832a978ecf1cf926a252502e97192e829d51f",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-a80h4fxu",
+  "cases": [
+    {
+      "case": "runtime-state-api",
+      "success": false,
+      "result": 4294967294,
+      "error": "Production acceptance failed: 0xfffffffe"
+    }
+  ],
+  "success": false
+}

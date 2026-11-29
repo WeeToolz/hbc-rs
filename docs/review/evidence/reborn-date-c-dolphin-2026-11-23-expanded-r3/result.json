@@ -1,0 +1,19 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/reborn-date-c/probe-expanded.dol",
+  "sha256": "7c51668675bfecf2a20a3eccbc2cff277019064e9628dec68f23b4c6ab3b34f5",
+  "physical_wii_tested": false,
+  "expected_cases": 17,
+  "success": false,
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/private/tmp/hbc-rs/hbc-date-c-219c_hzt",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/reborn-date-c/probe-expanded.dol"
+  ],
+  "dolphin_exit_code": -6,
+  "records": [],
+  "record_count": 0,
+  "error": "Dolphin did not emit the complete C probe result set"
+}

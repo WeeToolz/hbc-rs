@@ -1,0 +1,12 @@
+{
+  "sha256": "82920516ec075b1749cab21492bed3e832f44533bdd6070f2406481de869e898",
+  "profile": "/Volumes/SSD/WiiDev/tmp/hbc-production-acceptance-4z2flwjy",
+  "cases": [
+    {
+      "case": "disc-stop",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

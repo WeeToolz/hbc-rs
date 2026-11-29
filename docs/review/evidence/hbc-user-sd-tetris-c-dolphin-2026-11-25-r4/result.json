@@ -1,0 +1,11 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": false,
+  "input_verification": "requires screenshot review",
+  "stages": [],
+  "error": "Command ['/bin/cp', '-cR', '/Users/user/Library/Application Support/Dolphin/Load/WiiSD/apps/tetris', '/Volumes/SSD/WiiDev/tmp/hbc-c-input-9ye8ttvp/Load/WiiSDSync/apps/tetris'] returned non-zero exit status 1."
+}

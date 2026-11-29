@@ -1,0 +1,18 @@
+{
+  "sha256": "f3fa56cad32156da01a3fa0ba83ac46c01484245393178947a1e9bcd5ca0d6e8",
+  "dolphin_arch": "x86_64",
+  "success": false,
+  "command": [
+    "/usr/bin/arch",
+    "-x86_64",
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/private/tmp/hbc-rs/hbc-collation-c-lr0z52e_",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/reborn-c-collation.dol"
+  ],
+  "profile": "/private/tmp/hbc-rs/hbc-collation-c-lr0z52e_",
+  "error": "C locale result did not appear in Dolphin",
+  "cleanup_error": "Dolphin required forced termination"
+}

@@ -1,0 +1,72 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-rs-disc-async-current.dol",
+  "sha256": "89271c86b188997763238efdd30f648caef4fd7d42a08ff47adc983339f9f626",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "pointer-center",
+      "screenshot": "docs/review/evidence/disc-startup-rust-async-2026-11-22/dolphin-20261122-222954-313870758524833.png"
+    },
+    {
+      "name": "pointer-upper-left",
+      "screenshot": "docs/review/evidence/disc-startup-rust-async-2026-11-22/dolphin-20261122-222956-313872755047625.png"
+    },
+    {
+      "name": "pointer-lower-right",
+      "screenshot": "docs/review/evidence/disc-startup-rust-async-2026-11-22/dolphin-20261122-222958-313874734448250.png"
+    },
+    {
+      "name": "button-1",
+      "screenshot": "docs/review/evidence/disc-startup-rust-async-2026-11-22/dolphin-20261122-223001-313877138032500.png"
+    },
+    {
+      "name": "pointer-click-app-details",
+      "screenshot": "docs/review/evidence/disc-startup-rust-async-2026-11-22/dolphin-20261122-223005-313880958188583.png"
+    },
+    {
+      "name": "button-2",
+      "screenshot": "docs/review/evidence/disc-startup-rust-async-2026-11-22/dolphin-20261122-223008-313884579017750.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-lypnrvz3",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-rs-disc-async-current.dol"
+  ],
+  "load_focus_left": false,
+  "dolphin_exit_code": 0
+}

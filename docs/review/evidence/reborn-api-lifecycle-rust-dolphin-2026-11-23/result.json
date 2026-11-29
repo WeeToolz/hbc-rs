@@ -1,0 +1,12 @@
+{
+  "sha256": "5f5f9fc1144b7ca4a17de857df54dc7b3e22d7eb85aa4761c39643e75e931aa3",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-_rej86y5",
+  "cases": [
+    {
+      "case": "lifecycle-api",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

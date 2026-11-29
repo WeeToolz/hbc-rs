@@ -1,0 +1,8 @@
+{
+  "dol_sha256": "94465dbb6faa6ddb412e7d1fbddf92074c2344e37a8db2be4cd4c51638985fc5",
+  "success": false,
+  "transport": "HBC TCP input protocol",
+  "control": true,
+  "reborn_keys": false,
+  "error": "[Errno 61] Connection refused"
+}

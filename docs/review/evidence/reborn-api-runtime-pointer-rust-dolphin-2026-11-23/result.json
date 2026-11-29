@@ -1,0 +1,12 @@
+{
+  "sha256": "a42d5ded0375acaba3dde95fe5fb58fd9c4ba85bb806628b9bd336f363ce984f",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-mlbispuy",
+  "cases": [
+    {
+      "case": "runtime-pointer-api",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

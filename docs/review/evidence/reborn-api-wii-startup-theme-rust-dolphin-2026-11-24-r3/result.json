@@ -1,0 +1,14 @@
+{
+  "sha256": "1bca2d6ed492e8174eaa677b4d03dbb513192c65158506e2470a8844dbb5f7a5",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-90xy1xxa",
+  "sd_fixture": null,
+  "theme_fixture": "/private/tmp/hbc-rs/hbc-production-acceptance-90xy1xxa/Load/WiiSDSync/apps/ThemeProbe",
+  "cases": [
+    {
+      "case": "wii-startup-theme-api",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

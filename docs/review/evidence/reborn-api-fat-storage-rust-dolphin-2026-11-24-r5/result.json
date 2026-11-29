@@ -1,0 +1,13 @@
+{
+  "sha256": "68eea283d8aa18f42818227daee8235938b046da99ab79e89f045d356bb48584",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-6rf6lvj7",
+  "sd_fixture": "/private/tmp/hbc-rs/hbc-production-acceptance-6rf6lvj7/Load/WiiSDSync/acceptance",
+  "cases": [
+    {
+      "case": "fat-storage-api",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

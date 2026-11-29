@@ -1,0 +1,15 @@
+{
+  "sha256": "26ada466f5495b99dafb9cf76e4f77e41958a665793fe026ee9e755d22317c93",
+  "dolphin_arch": "x86_64",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-io74sori",
+  "sd_fixture": null,
+  "theme_fixture": null,
+  "cases": [
+    {
+      "case": "loader-helpers",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

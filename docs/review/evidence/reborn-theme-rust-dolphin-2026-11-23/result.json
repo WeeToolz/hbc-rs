@@ -1,0 +1,12 @@
+{
+  "sha256": "4c234f99b698f652dc2f88ae10008a8bfa3707c87fc48ec6c71a2687d8d1be75",
+  "profile": "/private/tmp/hbc-rs/hbc-production-acceptance-vsrqg7f5",
+  "cases": [
+    {
+      "case": "metadata-theme",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}
