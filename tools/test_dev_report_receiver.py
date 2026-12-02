@@ -11,6 +11,7 @@ RUN = 'receiver-test'
 class Connection:
     def __init__(self, data):
         self.data = data
+        self.sent = bytearray()
 
     def settimeout(self, value):
         self.timeout = value
@@ -20,6 +21,9 @@ class Connection:
         count = min(size, 3)
         part, self.data = self.data[:count], self.data[count:]
         return part
+
+    def sendall(self, data):
+        self.sent.extend(data)
 
 
 class Listener:
@@ -36,7 +40,7 @@ def final(text, run=RUN, flags=0):
     return header + run.encode().ljust(64, b'\0') + BUILD.encode() + text + bytes(36)
 
 
-def receive(data):
+def receive(data, *, mode='return-zero', identity=None, send_ack=False):
     receiver = ReportReceiver.__new__(ReportReceiver)
     receiver.listener = Listener(data)
     receiver.connection = None
@@ -45,6 +49,10 @@ def receive(data):
     receiver.final = None
     receiver.error = None
     receiver.bytes_received = 0
+    receiver.mode = mode
+    receiver.identity = identity
+    receiver.send_ack = send_ack
+    receiver.ack_sent = False
     receiver._run()
     return receiver
 
@@ -82,6 +90,24 @@ class ReceiverTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'truncation'):
             receive(final(text)).validate(BUILD, RUN, 'log-overflow')
         receive(final(text, flags=1)).validate(BUILD, RUN, 'log-overflow')
+
+    def test_truncated_report_can_request_acknowledgment(self):
+        text = b'FAIL summary passes=0 fails=1\n'
+        for flags, error, reply in [
+            (9, None, b'WIA1'),
+            (1, 'acknowledgment request', b''),
+            (8, 'truncation flag', b''),
+        ]:
+            with self.subTest(flags=flags):
+                receiver = receive(final(text, flags=flags), mode='log-overflow',
+                                   identity=(BUILD, RUN), send_ack=True)
+                if error is None:
+                    self.assertIsNone(receiver.error)
+                    self.assertEqual(receiver.validate(BUILD, RUN, 'log-overflow')['flags'], 9)
+                else:
+                    self.assertIn(error, receiver.error)
+                self.assertEqual(receiver.connection.sent, reply)
+                self.assertEqual(receiver.ack_sent, bool(reply))
 
     def test_empty_transport_is_not_partial_report_evidence(self):
         with self.assertRaises(RuntimeError):

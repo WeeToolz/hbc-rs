@@ -3,6 +3,9 @@ import socket
 import struct
 import threading
 
+FINAL_LOG_TRUNCATED = 1 << 0
+FINAL_ACK_REQUESTED = 1 << 3
+FINAL_FLAGS = FINAL_LOG_TRUNCATED | FINAL_ACK_REQUESTED
 
 class ReportReceiver:
     def __init__(self, host, port, mode, *, identity=None, send_ack=False):
@@ -62,9 +65,11 @@ class ReportReceiver:
                     stats_len = int.from_bytes(header[24:28], 'big')
                     if version != 2 or length > 32768 or stats_len != 36 or any(header[12:24]):
                         raise ValueError('Invalid final report layout')
+                    if flags & ~FINAL_FLAGS:
+                        raise ValueError('Unknown final report flags')
                     self.final = (flags, header[28:92].rstrip(b'\0'), header[92:156], self._read(length), self._read(stats_len))
                     if self.identity is not None:
-                        if flags != 8:
+                        if not flags & FINAL_ACK_REQUESTED:
                             raise ValueError('Expected a final report acknowledgment request')
                         self.validate(*self.identity, self.mode)
                         if self.send_ack:
@@ -105,7 +110,7 @@ class ReportReceiver:
             raise RuntimeError('Final report did not preserve application failure or log loss')
         if mode == 'return-error' and b'main exit status=-7' not in text:
             raise RuntimeError('Original application error is absent')
-        if mode == 'log-overflow' and flags != 1:
+        if mode == 'log-overflow' and not flags & FINAL_LOG_TRUNCATED:
             raise RuntimeError('Lost log bytes did not set the truncation flag')
         if stats != bytes(36):
             raise RuntimeError('Unexpected development statistics')
