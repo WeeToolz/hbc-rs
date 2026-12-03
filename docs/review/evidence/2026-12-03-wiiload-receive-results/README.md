@@ -30,6 +30,8 @@ but needed forced shutdown. Another timed out before the listener was
 ready. The retained C run passed and shut down normally.
 
 Allocation failure and physical Wii behavior remain unverified. The
-successful executable handoff result is tracked separately.
+successful executable handoff result is tracked separately. The
+[argument read comparison](../2026-12-03-wiiload-argument-order/README.md)
+covers a valid zlib stream with a shorter decoded payload.
 
 [Reborn C](c.json) · [Rust](rust.json) · [Listener recovery](listener-recovery.log.txt)

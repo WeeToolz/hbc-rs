@@ -92,10 +92,15 @@ def check_wiiload_receive_results(host):
     header = b"HAXX\0\x05\0\0" + (8).to_bytes(4, "big") + bytes(4)
     broken_zlib = b"not zlib"
     compressed_header = header[:12] + (32).to_bytes(4, "big")
+    short_output = zlib.compress(bytes(64))
+    size_mismatch = (b"HAXX\0\x05\0\x02" + len(short_output).to_bytes(4, "big")
+                     + (65).to_bytes(4, "big") + short_output)
     outcomes = []
     for seq, (packet, error, message) in enumerate((
         (header + b"short", "receive", "Error while receiving the application"),
         (compressed_header + broken_zlib, "uncompress", "Error uncompressing the received data"),
+        (size_mismatch + b"a", "receive", "Error while receiving the application"),
+        (size_mismatch + b"a\0", "uncompress", "Error uncompressing the received data"),
     ), start=1):
         with socket.create_connection((host, 4299), timeout=5) as connection:
             connection.sendall(packet)

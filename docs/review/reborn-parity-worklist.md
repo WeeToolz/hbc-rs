@@ -33,6 +33,8 @@ or protocol with Reborn, test both behaviors.
    executable handoff and HBCA expiry and one-time use through the
    receiver. The [receive failure comparison](evidence/2026-12-03-wiiload-receive-results/README.md)
    covers an interrupted body and invalid zlib data after a valid header.
+   The [argument read comparison](evidence/2026-12-03-wiiload-argument-order/README.md)
+   covers a partial argument read after a complete zlib stream.
    The [ZIP timeout comparison](evidence/2026-12-03-wiiload-timeout/README.md)
    covers the 10-second decline and the scope of HBCK keys.
    Use a valid retained log and crash record to compare positive HBCL/HBCS

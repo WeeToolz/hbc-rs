@@ -1296,8 +1296,10 @@ fn receive_upload(
         .receive_total
         .store(body_len as u32, Ordering::Release);
     let data = if header.is_compressed() {
+        use crate::wiiload::StreamDecodeError;
+
         let mut compressed_read = 0usize;
-        crate::wiiload::decode_zlib_stream(
+        match crate::wiiload::decode_zlib_stream(
             header.data_len_uncompressed as usize,
             header.data_len as usize,
             |chunk| {
@@ -1308,13 +1310,14 @@ fn receive_upload(
                     .store(compressed_read as u32, Ordering::Release);
                 Ok::<_, ReceiveError>(())
             },
-        )
-        .map_err(|error| match error {
-            crate::wiiload::StreamDecodeError::Source(source) => source,
-            crate::wiiload::StreamDecodeError::Allocation => ReceiveError::Memory,
-            crate::wiiload::StreamDecodeError::SizeMismatch
-            | crate::wiiload::StreamDecodeError::Invalid => ReceiveError::Uncompress,
-        })?
+        ) {
+            Ok(data) => Some(data),
+            // Reborn checks the length of a finished stream after reading its arguments.
+            Err(StreamDecodeError::SizeMismatch) => None,
+            Err(StreamDecodeError::Source(error)) => return Err(error),
+            Err(StreamDecodeError::Allocation) => return Err(ReceiveError::Memory),
+            Err(StreamDecodeError::Invalid) => return Err(ReceiveError::Uncompress),
+        }
     } else {
         let data_len = header.data_len as usize;
         let mut data = Vec::new();
@@ -1322,13 +1325,14 @@ fn receive_upload(
             .map_err(|_| ReceiveError::Memory)?;
         data.resize(data_len, 0);
         read_exact(shared, client, &mut data, true, started_at)?;
-        data
+        Some(data)
     };
     let mut args = Vec::new();
     args.try_reserve_exact(header.args_len as usize)
         .map_err(|_| ReceiveError::Memory)?;
     args.resize(header.args_len as usize, 0);
     read_exact(shared, client, &mut args, false, started_at)?;
+    let data = data.ok_or(ReceiveError::Uncompress)?;
     shared
         .receive_completed
         .store(body_len as u32, Ordering::Release);
