@@ -84,9 +84,71 @@ pub fn test_tune(format: TestFormat) -> Result<Vec<i16>, alloc::collections::Try
     Ok(samples)
 }
 
+/// Encode samples for the Wii Remote speaker. ADPCM starts with a fresh decoder.
+pub fn encode_samples(
+    format: TestFormat,
+    samples: &[i16],
+) -> Result<Vec<u8>, alloc::collections::TryReserveError> {
+    let count = match format {
+        TestFormat::Pcm => samples.len(),
+        TestFormat::Adpcm => samples.len().div_ceil(2),
+    };
+    let mut output = Vec::new();
+    output.try_reserve_exact(count)?;
+    if format == TestFormat::Pcm {
+        output.extend(samples.iter().map(|sample| (sample >> 8) as u8));
+        return Ok(output);
+    }
+    let mut predicted = 0i32;
+    let mut step = 127i32;
+    let scale = [230, 230, 230, 230, 307, 409, 512, 614];
+    for (index, &sample) in samples.iter().enumerate() {
+        let want = i32::from(sample) - predicted;
+        let part = |m: usize| {
+            (step >> 3)
+                + if m & 4 != 0 { step } else { 0 }
+                + if m & 2 != 0 { step >> 1 } else { 0 }
+                + if m & 1 != 0 { step >> 2 } else { 0 }
+        };
+        let magnitude = (0..8)
+            .min_by_key(|&m| (want.abs() - part(m)).abs())
+            .unwrap();
+        let delta = part(magnitude);
+        predicted = (predicted + if want < 0 { -delta } else { delta }).clamp(-32768, 32767);
+        step = ((step * scale[magnitude]) >> 8).clamp(127, 24576);
+        let nibble = magnitude as u8 | if want < 0 { 8 } else { 0 };
+        if index % 2 == 0 {
+            output.push(nibble << 4);
+        } else {
+            *output.last_mut().unwrap() |= nibble;
+        }
+    }
+    Ok(output)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encodes_pcm_and_reborn_adpcm_samples() {
+        assert_eq!(
+            encode_samples(TestFormat::Pcm, &[-32768, -1, 0, 32767]).unwrap(),
+            [0x80, 0xff, 0, 0x7f]
+        );
+        assert_eq!(encode_samples(TestFormat::Adpcm, &[0, 0]).unwrap(), [0x08]);
+        assert_eq!(encode_samples(TestFormat::Adpcm, &[0]).unwrap(), [0x00]);
+        assert_eq!(
+            encode_samples(
+                TestFormat::Adpcm,
+                &[
+                    0, 1000, -1000, 30000, -30000, 10000, 20000, -12345, 32767, -32768
+                ]
+            )
+            .unwrap(),
+            [0x07, 0xf7, 0xf7, 0x5f, 0x7f]
+        );
+    }
 
     #[test]
     fn test_tunes_have_reborn_rates_and_bounded_samples() {
