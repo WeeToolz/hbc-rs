@@ -1,0 +1,48 @@
+{
+  "dol_sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_key_transitions": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "wiiload_metadata_lifetime": {
+    "expired_age_seconds": 125.0,
+    "expired": {
+      "seq": 1,
+      "result": "declined",
+      "error": null,
+      "text": "",
+      "ago_ms": 18
+    },
+    "installed": {
+      "seq": 2,
+      "result": "installed",
+      "error": null,
+      "text": "Demo",
+      "ago_ms": 351
+    },
+    "consumed": {
+      "seq": 3,
+      "result": "declined",
+      "error": null,
+      "text": "",
+      "ago_ms": 17
+    },
+    "payload_sha256": "a29961ae3c8059b50de4e1fe08aff403ca13b2b680e3a5dfe3f1c191f23a611b"
+  },
+  "cases": [
+    {
+      "case": "wiiload-metadata-lifetime",
+      "success": true,
+      "result": 0
+    }
+  ]
+}

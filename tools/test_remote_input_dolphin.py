@@ -111,7 +111,7 @@ def check_wiiload_receive_results(host):
     return outcomes
 
 
-def check_app_uploads(host):
+def require_clean_upload_fixture(host):
     deadline = time.monotonic() + 30
     while reborn_status(host).get("device") != "sd":
         if time.monotonic() >= deadline:
@@ -121,6 +121,17 @@ def check_app_uploads(host):
     path = "sd:/apps/Demo/boot.elf"
     if devfile_request(host, b"S", path)[0] != -2:
         raise RuntimeError("app upload test requires an SD image without Demo")
+    return path
+
+
+def consent_to_demo_upload(host):
+    metadata = (b"HBCA" + struct.pack(">HH", 4, 1)).ljust(16, b"\0") + b"Demo"
+    if exchange(host, metadata) != bytes(8):
+        raise RuntimeError("upload confirmation flag was rejected")
+
+
+def check_app_uploads(host):
+    path = require_clean_upload_fixture(host)
     archive = (ROOT / "tests/fixtures/wiiload-app.zip").read_bytes()
     started = time.monotonic()
     send_wiiload(host, archive)
@@ -131,14 +142,39 @@ def check_app_uploads(host):
     if devfile_request(host, b"S", path)[0] != -2:
         raise RuntimeError("declined upload wrote its boot file")
 
-    metadata = (b"HBCA" + struct.pack(">HH", 4, 1)).ljust(16, b"\0") + b"Demo"
-    if exchange(host, metadata) != bytes(8):
-        raise RuntimeError("upload confirmation flag was rejected")
+    consent_to_demo_upload(host)
     send_wiiload(host, archive)
     installed = wait_upload_result(host, 3, "installed", text="Demo")["upload"]
     if devfile_request(host, b"G", path) != (0, b"ELF!"):
         raise RuntimeError("installed upload boot file differs from the fixture")
     return {"declined": declined, "unanswered_seconds": decline_seconds, "installed": installed}
+
+
+def check_upload_metadata_lifetime(host):
+    path = require_clean_upload_fixture(host)
+    archive = (ROOT / "tests/fixtures/wiiload-app.zip").read_bytes()
+    consent_to_demo_upload(host)
+    received = time.monotonic()
+    # Both guests use a 120-second lifetime. Allow for the difference
+    # between the guest timebase and the host's monotonic clock.
+    time.sleep(125)
+    expired_age = round(time.monotonic() - received, 3)
+    send_wiiload(host, archive)
+    expired = wait_upload_result(host, 1, "declined")["upload"]
+    if devfile_request(host, b"S", path)[0] != -2:
+        raise RuntimeError("expired HBCA consent wrote the application")
+
+    consent_to_demo_upload(host)
+    send_wiiload(host, archive)
+    installed = wait_upload_result(host, 2, "installed", text="Demo")["upload"]
+    if devfile_request(host, b"G", path) != (0, b"ELF!"):
+        raise RuntimeError("installed application differs from the fixture")
+
+    send_wiiload(host, archive)
+    consumed = wait_upload_result(host, 3, "declined")["upload"]
+    return {"expired_age_seconds": expired_age, "expired": expired,
+            "installed": installed, "consumed": consumed,
+            "payload_sha256": hashlib.sha256(archive).hexdigest()}
 
 
 def check_bad_upload(host, seq):
@@ -532,6 +568,8 @@ def main():
     parser.add_argument("--wiiload-eof", action="store_true", help="check interrupted Wiiload reads")
     parser.add_argument("--wiiload-receive-results", action="store_true",
                         help="check HBCS results for receive and decompression errors")
+    parser.add_argument("--wiiload-metadata-lifetime", action="store_true",
+                        help="check HBCA expiry and one-time consent on an isolated SD image")
     parser.add_argument("--wiiload-no-args", action="store_true",
                         help="check that an HBC Rust DOL launches with no upload arguments")
     parser.add_argument("--wiiload-theme", action="store_true", help="check received theme application")
@@ -552,6 +590,8 @@ def main():
     parser.add_argument("--startup-timeout", type=float, default=40,
                         help="Seconds to wait for the guest listener (default: 40)")
     args = parser.parse_args()
+    if args.wiiload_metadata_lifetime and not args.sd_image:
+        parser.error("--wiiload-metadata-lifetime requires --sd-image")
     if args.reborn_file and not args.sd_image:
         parser.error("--reborn-file requires --sd-image")
     if args.reborn_netlog_app and not args.app_dol:
@@ -607,14 +647,14 @@ def main():
                     "-C",f"Dolphin.Core.WiiSDCard={'True' if args.sd_image else 'False'}",
                     *(["-C", "Dolphin.Core.CPUThread=False"]
                       if args.reborn_theme_control or args.wiiload_theme or args.wiiload_receive_results
-                      or args.wiiload_no_args else [])],
+                      or args.wiiload_no_args or args.wiiload_metadata_lifetime else [])],
                     stdout=output_log, stderr=subprocess.STDOUT)
     try:
         deadline = time.monotonic() + args.startup_timeout
         while time.monotonic()<deadline:
             if process.poll() is not None:
                 raise RuntimeError("Dolphin exited before the HBC listener became ready")
-            if args.wiiload_no_args or args.wiiload_receive_results or args.reborn_theme_control or args.reborn_transfer_style or args.reborn_file or args.reborn_screen or args.reborn_hardware_info or args.reborn_netlog or args.reborn_lastlog_empty or args.reborn_crash_empty or args.reborn_netlog_app:
+            if args.wiiload_metadata_lifetime or args.wiiload_no_args or args.wiiload_receive_results or args.reborn_theme_control or args.reborn_transfer_style or args.reborn_file or args.reborn_screen or args.reborn_hardware_info or args.reborn_netlog or args.reborn_lastlog_empty or args.reborn_crash_empty or args.reborn_netlog_app:
                 try:
                     with socket.create_connection((args.host, 4299), timeout=.5) as probe:
                         probe.sendall(b"HBCS".ljust(16, b"\0"))
@@ -631,6 +671,11 @@ def main():
             if "panic" in text.lower(): raise RuntimeError("guest panic during startup")
             time.sleep(.25)
         else: raise RuntimeError("guest listener did not become ready")
+        if args.wiiload_metadata_lifetime:
+            result["wiiload_metadata_lifetime"] = check_upload_metadata_lifetime(args.host)
+            result["cases"] = [{"case": "wiiload-metadata-lifetime", "success": True, "result": 0}]
+            result["success"] = True
+            raise ReferenceComplete
         if args.wiiload_no_args:
             launch = check_wiiload_no_args(args.host, args.app_dol, log)
             result["wiiload_no_args_result"] = launch

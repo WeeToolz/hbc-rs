@@ -33,7 +33,9 @@ or protocol with Reborn, test both behaviors.
    [executable handoff run](evidence/2026-12-03-wiiload-launch-result/README.md)
    confirms Rust records the launch before it closes the listener. C and
    Rust both close the listener before the TCP poll captures the result.
-   Check HBCA expiry and one-time use through the receiver. The [zero-argument launch comparison](evidence/2026-12-03-wiiload-no-args/README.md)
+   The [HBCA lifetime runs](evidence/2026-12-03-hbca-lifetime/README.md)
+   confirm expiry and one-time ZIP consent through both receivers. Receive
+   allocation failure remains open. The [zero-argument launch comparison](evidence/2026-12-03-wiiload-no-args/README.md)
    verifies that C and revised Rust both start the child when the upload has
    no arguments. The [receive failure comparison](evidence/2026-12-03-wiiload-receive-results/README.md)
    covers an interrupted body and invalid zlib data after a valid header.
@@ -43,17 +45,23 @@ or protocol with Reborn, test both behaviors.
    covers the 10-second decline and the scope of HBCK keys.
    Use a valid retained log and crash record to compare positive HBCL/HBCS
    replies, then
-   verify legacy HBCC clear and the separate Rust command. Check HBCN launch
-   and return with the existing runner. Change only fields or behavior that
-   differ in a matched run. See `HBC-DEVNET-STATUS-01`,
+   verify legacy HBCC clear and the separate Rust command. The HBCN
+   target set and clear checks passed. The DOL-boot handoff runs did not
+   establish an app return. Use installed channel WADs in private Dolphin
+   NANDs and keep Dolphin's `HBReload` hook disabled for the return check.
+   Check the child log marker and the restored HBCS log target. Use the
+   matched results to identify fields or behavior to change. See
+   `HBC-DEVNET-STATUS-01`,
    `HBC-DEVNET-UPLOAD-01`, `HBC-DEVNET-LOG-01`, and
    `HBC-DEVNET-CRASH-01`.
 4. **Compare rendered text and themes.** Use the same Reborn theme and text
    fixture at 4:3 and 16:9. Check memo wrapping and scroll, transfer text
    fitting, theme fallback, and the first frame after a theme upload. Fix
    measured differences in the shared renderer or text measurement code.
-   See `HBC-UI-01`, `HBC-DEVNET-STYLE-01`, and
-   `HBC-WIILOAD-THEME-01`.
+   Rust reserves space for `100%` throughout the transfer. Reborn also
+   measures the selected label font and fits the moving filename by glyph
+   width. That fitting difference is confirmed in source. See `HBC-UI-01`,
+   `HBC-DEVNET-STYLE-01`, and `HBC-WIILOAD-THEME-01`.
 
 ## Startup source comparison
 
@@ -96,8 +104,10 @@ or protocol with Reborn, test both behaviors.
 ## Safety boundaries
 
 - Preserve `play_rec.dat`. Reborn uses an IOS permission patch to write
-  the Message Board log. Add logging only when a supported write path can
-  preserve the existing record and recover from a failed write.
+  the Wii Menu's `cdb.vff` Message Board log. Rust's existing reset helper
+  covers four bytes of `play_rec.dat` in a private NAND test. Session logging
+  needs a supported `cdb.vff` write path that preserves existing entries and
+  can recover from a failed write.
   See `HBC-DATA-03`.
 - The reference build disables its updater and provides no trusted installer.
   Keep the existing XML parser. See `HBC-EXCLUDE-01`.
