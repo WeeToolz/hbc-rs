@@ -1,0 +1,73 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "Screenshot shows the Rust browser after the C loader starts the SD DOL",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-03-sd-black-screen/dolphin-20261203-095136-658073926945958.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-03-sd-black-screen/dolphin-20261203-095138-658076510465041.png"
+    },
+    {
+      "name": "app-after-load",
+      "screenshot": "docs/review/evidence/2026-12-03-sd-black-screen/browser-after-load.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/tmp/hbc-exact-dol.v9gHLF/hbc-rs",
+      "path": "sd:/apps/hbc-rs/boot.dol",
+      "bytes": 2665152,
+      "sha256": "254a508024c253182f511e54ad71e2c1b72ed30ee5c9d9571b7b628c02a29798"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-hdzr2c6s/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-hdzr2c6s",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc000000001a000000000000000000000000",
+  "startup_stack": {
+    "runtime_entry": "0x80162044",
+    "address": "0x817ffff0",
+    "back_chain": 0
+  },
+  "startup_main": {
+    "entry": "0x800073dc",
+    "argc": 1,
+    "argv": "0x805ecabc",
+    "descriptor": "5f617267805ecaa00000001a00000001805ecabc805ecac4"
+  },
+  "system_init": {
+    "entry": "0x80119680",
+    "return_address": "0x8011621c",
+    "returned": true
+  },
+  "dolphin_exit_code": 0
+}

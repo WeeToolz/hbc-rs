@@ -67,12 +67,12 @@ or protocol with Reborn, test both behaviors.
 
 ## Work that needs Wii evidence
 
-- **SD startup.** Both Rust DOLs return from system initialization and draw
-  the browser in Dolphin. Use the staged SD comparison when the Wii is
-  available. A successful launch only with the comparison DOL points to the
-  argument handoff. If both fail, collect an early startup checkpoint before
-  changing CPU setup, cache setup, or launch arguments. See
-  `HBC-BOOT-STACK-01` and the [startup run record](evidence/2026-12-02-hbc-startup-stack/README.md).
+- **SD startup.** The Dec 3 Rust DOL still shows a black screen on the Wii.
+  The exact SD DOL reaches Rust main and draws the browser when C Reborn loads
+  it in Dolphin. Capture the last startup stage on the Wii. If it reaches GX,
+  check setup completion before the first display copy, as Reborn does.
+  The previous Wii diagnostic timed out on the first GX clear. See
+  `HBC-BOOT-STACK-01` and the [current startup comparison](evidence/2026-12-03-sd-black-screen/README.md).
 - **Storage, input, and exit.** Check physical FAT reads and app handoff,
   first usable Wii Remote input, GameCube port ownership, red SYNC discovery,
   and System Menu return. If an SD read fails, capture the size, hash, and
