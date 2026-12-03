@@ -1,14 +1,26 @@
 //! HBC controller dashboard state. The application owns scanning and drawing.
 
 use ogc_controller::{
-    Buttons, ControllerKind, ControllerRoster, ControllerSnapshot, ControllerSource, RosterAction,
+    Buttons, ControllerId, ControllerKind, ControllerRoster, ControllerSnapshot, ControllerSource,
+    ControllerState, RosterAction,
 };
 
 #[derive(Default)]
 pub struct ControllerDashboard {
     roster: ControllerRoster,
     open: bool,
-    status: Option<&'static str>,
+    discovery: Discovery,
+}
+
+#[derive(Default)]
+enum Discovery {
+    #[default]
+    Idle,
+    Scanning {
+        command_failures: u32,
+    },
+    Ended,
+    Failed,
 }
 
 impl ControllerDashboard {
@@ -20,12 +32,49 @@ impl ControllerDashboard {
         self.roster.slots()
     }
 
-    pub fn status(&self) -> Option<&'static str> {
-        self.status
+    pub fn is_full(&self) -> bool {
+        self.slots().iter().all(Option::is_some)
     }
 
-    pub fn set_status(&mut self, status: Option<&'static str>) {
-        self.status = status;
+    pub fn status(&self) -> Option<&'static str> {
+        if self.is_full() {
+            return Some("All slots in use");
+        }
+        match self.discovery {
+            Discovery::Idle => None,
+            Discovery::Scanning { .. } => Some("Scanning. Put the controller in pairing mode."),
+            Discovery::Ended => Some("Scan ended"),
+            Discovery::Failed => Some("Scan failed. Press Down or Wii SYNC to retry."),
+        }
+    }
+
+    pub fn discovery_requested(&mut self, accepted: bool, command_failures: u32) {
+        if accepted && matches!(self.discovery, Discovery::Scanning { .. }) {
+            return;
+        }
+        self.discovery = if accepted {
+            Discovery::Scanning { command_failures }
+        } else {
+            Discovery::Failed
+        };
+    }
+
+    pub fn observe_discovery(
+        &mut self,
+        searching: bool,
+        command_failures: u32,
+        inquiry_failed: bool,
+    ) {
+        if let Discovery::Scanning {
+            command_failures: initial_failures,
+        } = self.discovery
+        {
+            if inquiry_failed && command_failures != initial_failures {
+                self.discovery = Discovery::Failed;
+            } else if !searching {
+                self.discovery = Discovery::Ended;
+            }
+        }
     }
 
     /// Returns whether input belongs to the dashboard and whether to start discovery.
@@ -41,12 +90,27 @@ impl ControllerDashboard {
                 .filter(|_| state.connected)
                 .map(|id| (id, *state))
         });
+        self.update_roster(
+            connected,
+            sync_pressed,
+            can_open && (sync_pressed || opens_dashboard(snapshot)),
+        )
+    }
+
+    fn update_roster(
+        &mut self,
+        connected: impl Iterator<Item = (ControllerId, ControllerState)> + Clone,
+        sync_pressed: bool,
+        open_requested: bool,
+    ) -> (bool, bool) {
         if !self.open {
             self.roster.sync_presence(connected);
-            if can_open && (sync_pressed || opens_dashboard(snapshot)) {
+            if open_requested {
                 self.open = true;
-                self.status = None;
-                return (true, sync_pressed && self.can_search());
+                if !matches!(self.discovery, Discovery::Scanning { .. }) {
+                    self.discovery = Discovery::Idle;
+                }
+                return (true, sync_pressed && !self.is_full());
             }
             return (false, false);
         }
@@ -59,17 +123,8 @@ impl ControllerDashboard {
             action => {
                 let search = sync_pressed
                     || matches!(action, RosterAction::FindRemotes | RosterAction::FindPads);
-                (true, search && self.can_search())
+                (true, search && !self.is_full())
             }
-        }
-    }
-
-    fn can_search(&mut self) -> bool {
-        if self.slots().iter().all(Option::is_some) {
-            self.set_status(Some("All four player slots are in use."));
-            false
-        } else {
-            true
         }
     }
 }
@@ -99,18 +154,24 @@ fn opens_dashboard(snapshot: &ControllerSnapshot) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ogc_controller::ControllerState;
 
-    fn gamecube(held: Buttons, down: Buttons) -> ControllerSnapshot {
-        let mut snapshot = ControllerSnapshot::empty();
-        snapshot.push(ControllerState {
-            kind: ControllerKind::GameCube,
-            source: ControllerSource::GameCube(0),
+    fn controller(source: ControllerSource, held: Buttons, down: Buttons) -> ControllerState {
+        ControllerState {
+            kind: match source {
+                ControllerSource::GameCube(_) => ControllerKind::GameCube,
+                _ => ControllerKind::WiiRemote,
+            },
+            source,
             connected: true,
             buttons: held,
             buttons_down: down,
             ..ControllerState::empty()
-        });
+        }
+    }
+
+    fn gamecube(held: Buttons, down: Buttons) -> ControllerSnapshot {
+        let mut snapshot = ControllerSnapshot::empty();
+        snapshot.push(controller(ControllerSource::GameCube(0), held, down));
         snapshot
     }
 
@@ -132,5 +193,65 @@ mod tests {
         let empty = ControllerSnapshot::empty();
         assert_eq!(dashboard.update(&empty, true, true), (true, true));
         assert_eq!(dashboard.update(&empty, false, true), (true, false));
+    }
+
+    #[test]
+    fn full_roster_blocks_sync_and_down_until_a_port_opens() {
+        let mut dashboard = ControllerDashboard::default();
+        let pad = |port| {
+            let source = ControllerSource::GameCube(port);
+            (
+                ControllerId {
+                    source,
+                    generation: 1,
+                },
+                controller(source, Buttons::DOWN, Buttons::DOWN),
+            )
+        };
+        let full = (0..4).map(pad);
+        assert_eq!(
+            dashboard.update_roster(full.clone(), true, true),
+            (true, false)
+        );
+        assert_eq!(dashboard.update_roster(full, false, false), (true, false));
+        assert_eq!(dashboard.status(), Some("All slots in use"));
+
+        let open = [0, 2, 3].into_iter().map(pad);
+        assert_eq!(dashboard.update_roster(open, false, false), (true, true));
+        assert_eq!(dashboard.status(), None);
+        assert!(dashboard.slots()[1].is_none());
+        assert_eq!(
+            dashboard.slots()[2].unwrap().id.source,
+            ControllerSource::GameCube(2)
+        );
+    }
+
+    #[test]
+    fn discovery_status_tracks_backend_state() {
+        let mut dashboard = ControllerDashboard::default();
+        dashboard.observe_discovery(true, 3, false);
+        dashboard.observe_discovery(false, 3, false);
+        assert_eq!(dashboard.status(), None);
+
+        dashboard.discovery_requested(true, 3);
+        dashboard.observe_discovery(true, 3, true);
+        assert_eq!(
+            dashboard.status(),
+            Some("Scanning. Put the controller in pairing mode.")
+        );
+        dashboard.observe_discovery(false, 3, true);
+        assert_eq!(dashboard.status(), Some("Scan ended"));
+
+        dashboard.discovery_requested(true, 3);
+        dashboard.observe_discovery(true, 4, true);
+        assert_eq!(
+            dashboard.status(),
+            Some("Scan failed. Press Down or Wii SYNC to retry.")
+        );
+        dashboard.discovery_requested(false, 4);
+        assert_eq!(
+            dashboard.status(),
+            Some("Scan failed. Press Down or Wii SYNC to retry.")
+        );
     }
 }

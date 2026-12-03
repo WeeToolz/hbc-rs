@@ -737,9 +737,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 let diagnostics = wpad_sys::bluetooth_diagnostics();
                 let accepted = diagnostics.searching
                     || wpad_sys::search_bluetooth_hid() == wpad_sys::WPAD_ERR_NONE as i32;
-                controller_dashboard.set_status(
-                    (!accepted).then_some("Could not start Bluetooth search. Press SYNC to retry."),
-                );
+                controller_dashboard
+                    .discovery_requested(accepted, diagnostics.hci_command_failures);
                 ogc_system::report(format_args!(
                     "HBC_UI_EVENT v=1 name=controller_discovery accepted={}\n",
                     u8::from(accepted)
@@ -944,11 +943,15 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             scene.storage_loading();
         }
         if controller_dashboard.is_open() {
-            let searching = wpad_sys::bluetooth_diagnostics().searching;
+            let diagnostics = wpad_sys::bluetooth_diagnostics();
+            controller_dashboard.observe_discovery(
+                diagnostics.searching,
+                diagnostics.hci_command_failures,
+                diagnostics.failed_opcode == Some(ogc_bt_sync::HciOpcode::INQUIRY),
+            );
             scene = hbc_rs::render::controller_dashboard_frame(
                 startup.logical_width(),
                 &controller_dashboard,
-                searching,
             );
         }
         if first_frame {

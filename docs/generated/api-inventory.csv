@@ -96,12 +96,19 @@ hbc_rs::catalog::CatalogStorage::open_dir,src/catalog.rs,52,partial,HBC-API-CATA
 hbc_rs::catalog::CatalogStorage::read_file,src/catalog.rs,56,partial,HBC-API-CATALOG-READ-FILE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::catalog::scan_apps,src/catalog.rs,68,partial,HBC-API-CATALOG-SCAN-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::catalog::visible_entries,src/catalog.rs,166,partial,HBC-API-CATALOG-VISIBLE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::crash_report::clear,src/crash_report.rs,221,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::crash_report::initialize,src/crash_report.rs,192,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::crash_report::json,src/crash_report.rs,225,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::controller_dashboard::ControllerDashboard::discovery_requested,src/controller_dashboard.rs,51,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::controller_dashboard::ControllerDashboard::is_full,src/controller_dashboard.rs,35,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::controller_dashboard::ControllerDashboard::is_open,src/controller_dashboard.rs,27,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::controller_dashboard::ControllerDashboard::observe_discovery,src/controller_dashboard.rs,62,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::controller_dashboard::ControllerDashboard::slots,src/controller_dashboard.rs,31,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::controller_dashboard::ControllerDashboard::status,src/controller_dashboard.rs,39,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::controller_dashboard::ControllerDashboard::update,src/controller_dashboard.rs,81,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::crash_report::clear,src/crash_report.rs,225,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::crash_report::initialize,src/crash_report.rs,196,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::crash_report::json,src/crash_report.rs,229,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::devfile::Operation::from_byte,src/devfile.rs,38,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::devfile::RequestHeader::decode,src/devfile.rs,70,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::devfile::app_change_name,src/devfile.rs,148,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::devfile::app_change_name,src/devfile.rs,149,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::devfile::strip_directory_slash,src/devfile.rs,128,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::devfile::validate_path,src/devfile.rs,95,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::font::ThemeFontFace::cached_glyph_count,src/font.rs,73,extension,HBC-API-EXT-FONT-01,not_applicable,Rust-only cache introspection
@@ -111,9 +118,9 @@ hbc_rs::font::ThemeFontFace::layout_memo,src/font.rs,118,partial,HBC-API-FONT-LA
 hbc_rs::font::ThemeFontFace::measure_width,src/font.rs,87,partial,HBC-API-FONT-MEASURE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::font::ThemeFontFace::parse,src/font.rs,39,partial,HBC-API-FONT-PARSE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::font::ThemeFontFace::rasterize,src/font.rs,49,partial,HBC-API-FONT-RASTERIZE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::hardware_info::JsonObject::formatted,src/hardware_info.rs,820,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::hardware_info::JsonObject::string,src/hardware_info.rs,815,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::hardware_info::build_response,src/hardware_info.rs,775,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::hardware_info::JsonObject::formatted,src/hardware_info.rs,818,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::hardware_info::JsonObject::string,src/hardware_info.rs,813,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::hardware_info::build_response,src/hardware_info.rs,773,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::hardware_info::hardware_response,src/hardware_info.rs,46,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::hardware_info::selected_pages,src/hardware_info.rs,11,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::home_overlay::OpenSignal::new,src/home_overlay.rs,16,partial,HBC-API-OVERLAY-SIGNAL-NEW-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
@@ -154,9 +161,9 @@ hbc_rs::home_overlay_host::OverlayHost::present,src/home_overlay_host.rs,19,exte
 hbc_rs::home_overlay_host::OverlayHost::with_frame,src/home_overlay_host.rs,15,extension,HBC-API-EXT-OVERLAY-HOST-01,not_applicable,Rust callback traits and synchronous session are application integration adapters with no matching C API
 hbc_rs::home_overlay_host::OverlayLoopHost::poll_overlay_input,src/home_overlay_host.rs,26,extension,HBC-API-EXT-OVERLAY-HOST-01,not_applicable,Rust callback traits and synchronous session are application integration adapters with no matching C API
 hbc_rs::home_overlay_host::OverlayLoopHost::wait_overlay_frame,src/home_overlay_host.rs,27,extension,HBC-API-EXT-OVERLAY-HOST-01,not_applicable,Rust callback traits and synchronous session are application integration adapters with no matching C API
-hbc_rs::lastlog::initialize,src/lastlog.rs,104,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::lastlog::response_body,src/lastlog.rs,150,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::lastlog::status,src/lastlog.rs,140,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::lastlog::initialize,src/lastlog.rs,108,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::lastlog::response_body,src/lastlog.rs,154,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::lastlog::status,src/lastlog.rs,144,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::loader::app_ios_launch_policy,src/loader/mod.rs,104,partial,HBC-API-IOS-POLICY-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::loader::build_launch_arguments,src/loader/mod.rs,115,partial,HBC-API-ARGV-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::loader::ios_launch_policy,src/loader/mod.rs,95,partial,HBC-API-IOS-POLICY-02,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
@@ -226,14 +233,16 @@ hbc_rs::platform::disc::wii::shutdown,src/platform/disc.rs,215,partial,HBC-API-D
 hbc_rs::platform::disc::wii::start_stop,src/platform/disc.rs,136,partial,HBC-API-DISC-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::platform::home_overlay::capture_and_save_screenshot,src/platform/home_overlay.rs,31,partial,HBC-API-HOME-OVERLAY-SCREENSHOT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::platform::home_overlay::draw_chrome,src/platform/home_overlay.rs,50,partial,HBC-API-HOME-OVERLAY-CHROME-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::platform::input::ButtonsForTest::contains,src/platform/input.rs,154,partial,HBC-API-INPUT-RESULT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::platform::input::initialize,src/platform/input.rs,642,partial,HBC-API-INPUT-INIT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::platform::input::initialize_pad,src/platform/input.rs,613,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::platform::input::logical_pointer_position,src/platform/input.rs,85,partial,HBC-API-IR-POINT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::platform::input::map_buttons,src/platform/input.rs,142,partial,HBC-API-INPUT-MAP-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::platform::input::map_extension_buttons,src/platform/input.rs,170,partial,HBC-API-INPUT-EXT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::platform::input::remote_frame,src/platform/input.rs,1452,extension,HBC-REMOTE-INPUT-01,not_applicable,Rust development control extension
-hbc_rs::platform::input::scan,src/platform/input.rs,690,partial,HBC-API-INPUT-SCAN-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::platform::input::ButtonsForTest::contains,src/platform/input.rs,169,partial,HBC-API-INPUT-RESULT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::platform::input::initialize,src/platform/input.rs,657,partial,HBC-API-INPUT-INIT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::platform::input::initialize_pad,src/platform/input.rs,628,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::platform::input::logical_pointer_position,src/platform/input.rs,100,partial,HBC-API-IR-POINT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::platform::input::map_buttons,src/platform/input.rs,157,partial,HBC-API-INPUT-MAP-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::platform::input::map_extension_buttons,src/platform/input.rs,185,partial,HBC-API-INPUT-EXT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::platform::input::remote_frame,src/platform/input.rs,1475,extension,HBC-REMOTE-INPUT-01,not_applicable,Rust development control extension
+hbc_rs::platform::input::scan,src/platform/input.rs,707,partial,HBC-API-INPUT-SCAN-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::platform::input::scan_with_snapshot,src/platform/input.rs,712,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::platform::input::take_console_sync_press,src/platform/input.rs,48,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::platform::lifecycle::ExitSignal::new,src/platform/lifecycle.rs,18,partial,HBC-API-EXIT-SIGNAL-NEW-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::platform::lifecycle::ExitSignal::request_power_off,src/platform/lifecycle.rs,26,partial,HBC-API-EXIT-SIGNAL-POWER-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::platform::lifecycle::ExitSignal::request_reset,src/platform/lifecycle.rs,22,partial,HBC-API-EXIT-SIGNAL-RESET-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
@@ -391,24 +400,25 @@ hbc_rs::render::BackgroundAnimation::pop_all,src/render.rs,305,partial,HBC-API-B
 hbc_rs::render::BackgroundAnimation::take_pop_count,src/render.rs,314,partial,HBC-API-BUBBLE-ANIMATION-COUNT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::render::BackgroundAnimation::tick,src/render.rs,229,partial,HBC-API-BUBBLE-ANIMATION-TICK-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::render::Color::rgb,src/render.rs,34,extension,HBC-API-EXT-RENDER-PRIMITIVES-01,not_applicable,Rust Rect geometry helpers and the opaque RGB constructor are Rust drawing primitives without matching public C HBC APIs
-hbc_rs::render::Frame::devfile_transfer_status,src/render.rs,637,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::render::Frame::hit_target,src/render.rs,493,partial,HBC-API-RENDER-HIT-TARGET-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::Frame::hit_test,src/render.rs,480,partial,HBC-API-RENDER-HITTEST-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::Frame::logical_width,src/render.rs,471,partial,HBC-API-FRAME-WIDTH-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::Frame::pointer_cursor,src/render.rs,498,partial,HBC-API-FRAME-POINTER-CURSOR-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::Frame::resolve_memos,src/render.rs,435,partial,HBC-API-FRAME-MEMO-RESOLVE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::Frame::set_background_bubbles,src/render.rs,658,partial,HBC-API-FRAME-BUBBLES-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::Frame::status_indicators,src/render.rs,619,partial,HBC-API-FRAME-STATUS-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::Frame::storage_loading,src/render.rs,518,partial,HBC-API-FRAME-STORAGE-LOADING-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::Frame::devfile_transfer_status,src/render.rs,640,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::render::Frame::hit_target,src/render.rs,496,partial,HBC-API-RENDER-HIT-TARGET-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::Frame::hit_test,src/render.rs,483,partial,HBC-API-RENDER-HITTEST-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::Frame::logical_width,src/render.rs,474,partial,HBC-API-FRAME-WIDTH-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::Frame::pointer_cursor,src/render.rs,501,partial,HBC-API-FRAME-POINTER-CURSOR-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::Frame::resolve_memos,src/render.rs,438,partial,HBC-API-FRAME-MEMO-RESOLVE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::Frame::set_background_bubbles,src/render.rs,661,partial,HBC-API-FRAME-BUBBLES-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::Frame::status_indicators,src/render.rs,622,partial,HBC-API-FRAME-STATUS-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::Frame::storage_loading,src/render.rs,521,partial,HBC-API-FRAME-STORAGE-LOADING-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::render::Rect::bottom,src/render.rs,65,extension,HBC-API-EXT-RENDER-PRIMITIVES-01,not_applicable,Rust Rect geometry helpers and the opaque RGB constructor are Rust drawing primitives without matching public C HBC APIs
 hbc_rs::render::Rect::intersect,src/render.rs,70,extension,HBC-API-EXT-RENDER-PRIMITIVES-01,not_applicable,Rust Rect geometry helpers and the opaque RGB constructor are Rust drawing primitives without matching public C HBC APIs
 hbc_rs::render::Rect::is_valid,src/render.rs,54,extension,HBC-API-EXT-RENDER-PRIMITIVES-01,not_applicable,Rust Rect geometry helpers and the opaque RGB constructor are Rust drawing primitives without matching public C HBC APIs
 hbc_rs::render::Rect::right,src/render.rs,62,extension,HBC-API-EXT-RENDER-PRIMITIVES-01,not_applicable,Rust Rect geometry helpers and the opaque RGB constructor are Rust drawing primitives without matching public C HBC APIs
-hbc_rs::render::browser_frame,src/render.rs,1042,partial,HBC-API-BROWSER-HITS-01;HBC-API-OPTIONS-FRAME-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::browser_frame_with_language,src/render.rs,1072,partial,HBC-API-RENDER-FRAME-LANGUAGE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::browser_frame_with_theme,src/render.rs,1047,partial,HBC-API-RENDER-FRAME-THEME-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::browser_frame_with_viewport,src/render.rs,1056,partial,HBC-API-RENDER-FRAME-VIEWPORT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::render::map_rect,src/render.rs,1952,partial,HBC-API-RENDER-MAP-RECT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::browser_frame,src/render.rs,1045,partial,HBC-API-BROWSER-HITS-01;HBC-API-OPTIONS-FRAME-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::browser_frame_with_language,src/render.rs,1075,partial,HBC-API-RENDER-FRAME-LANGUAGE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::browser_frame_with_theme,src/render.rs,1050,partial,HBC-API-RENDER-FRAME-THEME-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::browser_frame_with_viewport,src/render.rs,1059,partial,HBC-API-RENDER-FRAME-VIEWPORT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::render::controller_dashboard::controller_dashboard_frame,src/render/controller_dashboard.rs,54,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::render::map_rect,src/render.rs,1955,partial,HBC-API-RENDER-MAP-RECT-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::runtime::AppRuntime::apply_theme,src/runtime.rs,150,partial,HBC-API-RUNTIME-THEME-SET-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::runtime::AppRuntime::catalog,src/runtime.rs,138,partial,HBC-API-RUNTIME-CATALOG-GET-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::runtime::AppRuntime::clear_network_config,src/runtime.rs,134,extension,HBC-API-EXT-NET-01,not_applicable,Rust network profile APIs have no matching C HBC API
@@ -467,22 +477,22 @@ hbc_rs::theme::ThemePackage::theme_xml_name,src/theme.rs,155,partial,HBC-API-THE
 hbc_rs::wiiload::RebornTransferStyle::as_str,src/wiiload.rs,105,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::wiiload::RebornTransferStyle::decode_hbct,src/wiiload.rs,124,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::wiiload::RebornTransferStyle::from_u8,src/wiiload.rs,114,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::wiiload::RebornUploadMetadata::install_without_asking,src/wiiload.rs,680,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::wiiload::RebornUploadMetadata::is_current,src/wiiload.rs,676,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::wiiload::RebornUploadMetadata::name,src/wiiload.rs,672,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::wiiload::WiiloadHeader::body_len,src/wiiload.rs,606,partial,HBC-API-WIILOAD-BODY-LEN-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::WiiloadHeader::decode,src/wiiload.rs,571,partial,HBC-API-WIILOAD-HEADER-DECODE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::WiiloadHeader::decode_body,src/wiiload.rs,618,partial,HBC-API-WIILOAD-BODY-DECODE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::WiiloadHeader::is_compressed,src/wiiload.rs,613,partial,HBC-API-WIILOAD-COMPRESSED-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::WiiloadHeader::validate,src/wiiload.rs,585,partial,HBC-API-WIILOAD-HEADER-VALIDATE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::client_deadline_expired,src/wiiload.rs,318,partial,HBC-API-WIILOAD-DEADLINE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::decode_reborn_upload_metadata,src/wiiload.rs,692,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::wiiload::elapsed_ticks_to_milliseconds,src/wiiload.rs,337,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::wiiload::indicator_state,src/wiiload.rs,510,partial,HBC-API-WIILOAD-INDICATOR-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::network_indicator_visible,src/wiiload.rs,526,partial,HBC-API-WIILOAD-INDICATOR-TIMING-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::progress_percent,src/wiiload.rs,540,partial,HBC-API-WIILOAD-PROGRESS-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::RebornUploadMetadata::install_without_asking,src/wiiload.rs,678,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::wiiload::RebornUploadMetadata::is_current,src/wiiload.rs,674,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::wiiload::RebornUploadMetadata::name,src/wiiload.rs,670,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::wiiload::WiiloadHeader::body_len,src/wiiload.rs,604,partial,HBC-API-WIILOAD-BODY-LEN-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::WiiloadHeader::decode,src/wiiload.rs,569,partial,HBC-API-WIILOAD-HEADER-DECODE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::WiiloadHeader::decode_body,src/wiiload.rs,616,partial,HBC-API-WIILOAD-BODY-DECODE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::WiiloadHeader::is_compressed,src/wiiload.rs,611,partial,HBC-API-WIILOAD-COMPRESSED-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::WiiloadHeader::validate,src/wiiload.rs,583,partial,HBC-API-WIILOAD-HEADER-VALIDATE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::client_deadline_expired,src/wiiload.rs,316,partial,HBC-API-WIILOAD-DEADLINE-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::decode_reborn_upload_metadata,src/wiiload.rs,690,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::wiiload::elapsed_ticks_to_milliseconds,src/wiiload.rs,335,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::wiiload::indicator_state,src/wiiload.rs,508,partial,HBC-API-WIILOAD-INDICATOR-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::network_indicator_visible,src/wiiload.rs,524,partial,HBC-API-WIILOAD-INDICATOR-TIMING-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::progress_percent,src/wiiload.rs,538,partial,HBC-API-WIILOAD-PROGRESS-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
 hbc_rs::wiiload::reborn_transfer_line,src/wiiload.rs,162,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
-hbc_rs::wiiload::same_local_subnet_16,src/wiiload.rs,535,partial,HBC-API-WIILOAD-SUBNET-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::socket_would_block,src/wiiload.rs,270,partial,HBC-API-WIILOAD-EAGAIN-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
-hbc_rs::wiiload::stack_high_water_used_bytes,src/wiiload.rs,352,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
+hbc_rs::wiiload::same_local_subnet_16,src/wiiload.rs,533,partial,HBC-API-WIILOAD-SUBNET-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::socket_would_block,src/wiiload.rs,268,partial,HBC-API-WIILOAD-EAGAIN-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.
+hbc_rs::wiiload::stack_high_water_used_bytes,src/wiiload.rs,350,unverified,,not_run,No exact API-specific passing evidence is linked; broad area evidence may exist.
 hbc_rs::wiiload_zip::classify_received_zip,src/wiiload_zip.rs,41,partial,HBC-API-WIILOAD-ZIP-01,dolphin_tested,Evidence covers the named ledger cases only; full API contract and physical Wii behavior are not established.

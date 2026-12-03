@@ -51,6 +51,8 @@ def main():
                         help='Move left from Back to Load in Rust HBC app details')
     parser.add_argument('--controller-dashboard', action='store_true',
                         help='Verify the Rust HBC controller dashboard and port-three reservation')
+    parser.add_argument('--wii-4-3', action='store_true',
+                        help='Set the Wii display to 4:3 in the private profile')
     parser.add_argument('--verify-app-entry', action='store_true',
                         help='Check that execution reaches the selected DOL entry with its loaded bytes')
     parser.add_argument('--debug-port', type=int, default=55287)
@@ -167,6 +169,8 @@ def main():
                 if args.controller_dashboard:
                     command += ['-C', 'Dolphin.Core.SIDevice0=0',
                                 '-C', 'Dolphin.Core.SIDevice2=6']
+                if args.wii_4_3:
+                    command += ['-C', 'SYSCONF.IPL.AR=False']
                 if args.verify_app_entry:
                     command += ['-d', '-C', f'Dolphin.General.GDBPort={args.debug_port}',
                                 '-C', 'Dolphin.Core.CPUThread=False']
@@ -241,8 +245,10 @@ def main():
                         and event.get('accepted') == '1',
                         12, 'Bluetooth discovery submission', after_count=len(events),
                     )
+                    capture('controller-dashboard-discovery')
                     remote.button('START')
                     closed, _ = roster(0, 1, len(events))
+                    capture('controller-dashboard-closed')
                     result['controller_dashboard'] = [opened, joined, closed]
                     result['controller_discovery'] = discovery
                     result['input_verification'] = 'verified'

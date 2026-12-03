@@ -1,0 +1,135 @@
+{
+  "dolphin_version": "2609a",
+  "dol_sha256": "2330a88f2957af85577bfb489981561e32f622de846106ba3aa84cd90e80f488",
+  "libogc_rs_revision": "e0d7ea8b4cc81c4ae4cc5481cd41a8bd1fb74192",
+  "physical_wii_tested": false,
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "runs": {
+    "4:3": {
+      "capture_complete": true,
+      "input_verification": "verified",
+      "dolphin_exit_code": 0,
+      "controller_dashboard": [
+        {
+          "name": "controller_dashboard",
+          "open": "1",
+          "wired": "4",
+          "wireless": "0"
+        },
+        {
+          "name": "controller_dashboard",
+          "open": "1",
+          "wired": "4",
+          "wireless": "1"
+        },
+        {
+          "name": "controller_dashboard",
+          "open": "0",
+          "wired": "4",
+          "wireless": "1"
+        }
+      ],
+      "controller_discovery": {
+        "name": "controller_discovery",
+        "accepted": "1"
+      },
+      "captures": {
+        "open": {
+          "file": "open-4-3.png",
+          "width": 640,
+          "height": 501,
+          "sha256": "df5edcddf05e4d0dbccc3d7519aa3a9c1a8363ca51c6b88590260276aada7441"
+        },
+        "joined": {
+          "file": "joined-4-3.png",
+          "width": 640,
+          "height": 501,
+          "sha256": "96b828613b36386fa17220ddf247c256523ccb4e748beecf4273e8be2d61cc00"
+        },
+        "discovery": {
+          "file": "discovery-4-3.png",
+          "width": 640,
+          "height": 501,
+          "sha256": "324593dc04f4dfef028bffb2ab9f4e2adf333029f7d153110a412adeab055741"
+        },
+        "closed": {
+          "file": "closed-4-3.png",
+          "width": 640,
+          "height": 501,
+          "sha256": "ec675895b69107726aeb0ad33f619c843a9dd91b77e455079c7fbf87b2f7967f"
+        }
+      }
+    },
+    "widescreen": {
+      "capture_complete": true,
+      "input_verification": "verified",
+      "dolphin_exit_code": 0,
+      "controller_dashboard": [
+        {
+          "name": "controller_dashboard",
+          "open": "1",
+          "wired": "4",
+          "wireless": "0"
+        },
+        {
+          "name": "controller_dashboard",
+          "open": "1",
+          "wired": "4",
+          "wireless": "1"
+        },
+        {
+          "name": "controller_dashboard",
+          "open": "0",
+          "wired": "4",
+          "wireless": "1"
+        }
+      ],
+      "controller_discovery": {
+        "name": "controller_discovery",
+        "accepted": "1"
+      },
+      "captures": {
+        "open": {
+          "file": "open-wide.png",
+          "width": 817,
+          "height": 480,
+          "sha256": "61848e4f7193198c961ab6b3131a8b7769be691724031a133dcffede239b06ec"
+        },
+        "joined": {
+          "file": "joined-wide.png",
+          "width": 817,
+          "height": 480,
+          "sha256": "b934e0bf4bacaaaa5bbad5bdf761c256ded0d7d7ed38ba51b1ed0f5a686834f0"
+        }
+      }
+    }
+  }
+}

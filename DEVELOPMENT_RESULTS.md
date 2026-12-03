@@ -564,3 +564,10 @@ test evidence were preserved. No new DOL/WAD was built or sent to hardware.
 The defect list, source findings, fix order, and required checks are recorded
 in `docs/review/wii-follow-up-2026-10-23.md`. Document whitespace and saved-file
 hashes were checked. No production code was changed in this cleanup and review.
+
+## Controllers dashboard refresh (2026-12-02)
+
+Dolphin 2609a verified the dashboard in 4:3 and widescreen. The Wii Remote
+joined Player 1 while the native GameCube pad kept Player 3. Down submitted
+discovery and Home restored the browser. See the
+[run record and captures](docs/review/evidence/2026-12-02-controller-dashboard-refresh/README.md).
