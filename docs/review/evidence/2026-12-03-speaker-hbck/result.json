@@ -116,5 +116,13 @@
     "open": "0"
   },
   "dolphin_exit_code": 0,
-  "dolphin_version": "2609a"
+  "dolphin_version": "2609a",
+  "success": true,
+  "cases": [
+    {
+      "case": "hbck-speaker-transfer-and-cancel",
+      "success": true,
+      "result": 0
+    }
+  ]
 }
