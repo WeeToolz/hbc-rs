@@ -1,0 +1,78 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-rs-current.dol",
+  "sha256": "254a508024c253182f511e54ad71e2c1b72ed30ee5c9d9571b7b628c02a29798",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-03-reborn-home-upload/xfb-rust/browser-before-home.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-03-reborn-home-upload/xfb-rust/home-open.png"
+    },
+    {
+      "name": "home-left",
+      "screenshot": "docs/review/evidence/2026-12-03-reborn-home-upload/xfb-rust/home-left.png"
+    },
+    {
+      "name": "home-submenu",
+      "screenshot": "docs/review/evidence/2026-12-03-reborn-home-upload/xfb-rust/home-submenu.png"
+    },
+    {
+      "name": "home-submenu-back",
+      "screenshot": "docs/review/evidence/2026-12-03-reborn-home-upload/xfb-rust/home-submenu-back.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-03-reborn-home-upload/xfb-rust/browser-after-home.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-usco9djc",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-rs-current.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "dolphin_exit_code": 0
+}

@@ -63,6 +63,10 @@ def main():
                         help='Send speaker test keys over HBCK to this Mac address')
     parser.add_argument('--wii-4-3', action='store_true',
                         help='Set the Wii display to 4:3 in the private profile')
+    parser.add_argument('--single-core', action='store_true',
+                        help='Disable Dolphin dual core for timing-sensitive captures')
+    parser.add_argument('--home-framebuffer-host',
+                        help='Capture HOME through the local Dolphin guest HBCP service')
     parser.add_argument('--verify-app-entry', action='store_true',
                         help='Check that execution reaches the selected DOL entry with its loaded bytes')
     parser.add_argument('--startup-runtime-entry', type=lambda value: int(value, 0),
@@ -98,6 +102,12 @@ def main():
     app_dir = args.app_dir.resolve(strict=True) if args.app_dir else None
     if args.controller_dashboard and app_dir is not None:
         parser.error('--controller-dashboard cannot be combined with --app-dir')
+    if args.home_framebuffer_host:
+        if not args.home_overlay or args.controller_dashboard or args.speaker_test:
+            parser.error('--home-framebuffer-host requires the standalone HOME check')
+        addresses = subprocess.check_output(['/sbin/ifconfig'], text=True)
+        if f'inet {args.home_framebuffer_host} ' not in addresses:
+            parser.error('--home-framebuffer-host must be an address assigned to this Mac')
     sd_image = args.sd_image
     if sd_image is not None:
         sd_image = sd_image.resolve(strict=True)
@@ -216,6 +226,8 @@ def main():
                                 '-C', 'Dolphin.Core.SIDevice2=6']
                 if args.wii_4_3:
                     command += ['-C', 'SYSCONF.IPL.AR=False']
+                if args.single_core and not args.verify_app_entry:
+                    command += ['-C', 'Dolphin.Core.CPUThread=False']
                 if args.verify_app_entry:
                     command += ['-d', '-C', f'Dolphin.General.GDBPort={args.debug_port}',
                                 '-C', 'Dolphin.Core.CPUThread=False']
@@ -253,7 +265,12 @@ def main():
                 def capture(stage):
                     if process.poll() is not None:
                         raise RuntimeError(f'Dolphin exited before {stage}: {process.returncode}')
-                    path = capture_screenshot(hotkey_fd, profile / 'ScreenShots', args.output)
+                    if args.home_framebuffer_host:
+                        from test_remote_input_dolphin import reborn_screen
+                        path = args.output / f'{stage}.png'
+                        reborn_screen(args.home_framebuffer_host, path)
+                    else:
+                        path = capture_screenshot(hotkey_fd, profile / 'ScreenShots', args.output)
                     result['stages'].append({'name': stage, 'screenshot': str(path)})
                     print(json.dumps(result['stages'][-1]), flush=True)
                     return path
@@ -331,10 +348,16 @@ def main():
                         }]
                     return
                 if args.home_overlay and not args.controller_dashboard:
+                    remote.send('PRESS Z')
                     capture('browser-before-home')
                     remote.button('START')
                     time.sleep(1)
                     capture('home-open')
+                    for button, stage in [('D_LEFT', 'home-left'), ('A', 'home-submenu'),
+                                          ('B', 'home-submenu-back')]:
+                        remote.button(button)
+                        time.sleep(1)
+                        capture(stage)
                     remote.button('START')
                     time.sleep(1)
                     capture('browser-after-home')

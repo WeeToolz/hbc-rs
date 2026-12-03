@@ -15,19 +15,22 @@ or protocol with Reborn, test both behaviors.
    Rust now pauses the browser, preserves the displayed frame, stops rumble,
    and routes actions through the existing HBC handlers. Dolphin confirms
    that Controllers returns to the same HOME frame and that About opens.
-   Repeat the C visual capture and compare the controls and layout. The
-   initial C HOME capture timed out. Rust now uses the rounded HBC button
-   and dialog artwork. Compare the remaining spacing and focus treatment
-   in the same viewport. Verify physical Wii actions when available. See [the HOME run record](evidence/2026-12-03-hbc-home-overlay/README.md).
+   The matched 4:3 framebuffer captures confirm Exit on open, About on
+   entry to the HBC panel, and focus return to HBC on Back. Match the strip
+   placement and status content, the HBC panel's two-column layout, and
+   Reborn's focus treatment. Compare pointer focus and animation in Dolphin.
+   See the [matched capture](evidence/2026-12-03-reborn-home-upload/README.md).
 2. **Verify Wii Remote speaker output on hardware when available.**
    The Test page routes local input and HBCK keys to the selected Wii
    Remote. Dolphin verified ADPCM, PCM, and SD `speaker.wav` transfers
    through HBCK, and it verified canceling an active transfer with HOME.
    Actual speaker output and timing still need a Wii. See
    [the speaker run record](evidence/2026-12-03-speaker-hbck/README.md).
-3. **Complete the developer protocol comparison.** Compare HBCS startup,
-   transfer, and upload result fields with Reborn, and exercise HBCA expiry,
-   one-time use, and upload results through the real receiver. Use a valid
+3. **Report completed Wiiload uploads through HBCS.** The matched theme
+   upload showed that C publishes a sequence, result, error, text, and age.
+   Rust applied and saved the same theme with no HBCS upload result field.
+   Add the completion record, then check sequence changes, error and
+   decline results, and HBCA expiry and one-time use through the receiver. Use a valid
    retained log and crash record to compare positive HBCL/HBCS replies, then
    verify legacy HBCC clear and the separate Rust command. Check HBCN launch
    and return with the existing runner. Change only fields or behavior that

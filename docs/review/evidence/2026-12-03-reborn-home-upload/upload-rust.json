@@ -1,0 +1,33 @@
+{
+  "dol_sha256": "254a508024c253182f511e54ad71e2c1b72ed30ee5c9d9571b7b628c02a29798",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_key_transitions": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "theme_upload_status": {
+    "payload_sha256": "69079a286de6852be700cf6e19271218ccb7ee71f366763ea61e28f6ec140d26",
+    "before": {
+      "receive": {
+        "completed": 0,
+        "total": 0
+      }
+    },
+    "after": {
+      "receive": {
+        "completed": 0,
+        "total": 0
+      }
+    },
+    "persisted": true
+  },
+  "runner_exit_code": 0
+}

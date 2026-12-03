@@ -101,7 +101,7 @@ def reborn_hardware_info(host):
             "combined_pages": list(combined), "unknown_mask": unknown}
 
 
-def reborn_screen(host):
+def reborn_screen(host, screenshot=None):
     with socket.create_connection((host, 4299), timeout=30) as connection:
         connection.settimeout(30)
         connection.sendall(b"HBCP".ljust(16, b"\0"))
@@ -120,6 +120,9 @@ def reborn_screen(host):
         )
     if not any(payload[8:]):
         raise RuntimeError("Reborn screenshot framebuffer is all zero")
+    if screenshot is not None:
+        from xfb_capture import write_yuyv_png
+        write_yuyv_png(screenshot, payload[8:], width, height)
     return {"width": width, "height": height, "framebuffer_bytes": expected}
 
 
@@ -527,6 +530,11 @@ def main():
                     if upload.get("result") != "theme":
                         raise RuntimeError(f"Reborn theme upload failed: {upload}")
                     result["reborn_upload"] = upload
+                    result["theme_upload_status"] = {
+                        "payload_sha256": hashlib.sha256(theme).hexdigest(),
+                        "before": {key: initial[key] for key in ("upload", "receive") if key in initial},
+                        "after": {key: current[key] for key in ("upload", "receive") if key in current},
+                    }
                     result["success"] = True
                     print(f"Reborn reported theme upload: {upload}", flush=True)
                     raise ReferenceComplete
@@ -616,6 +624,7 @@ def main():
             print("HBCF stat/list/checksum/delete and raw/framed transfers passed", flush=True)
             raise ReferenceComplete
         if args.wiiload_theme:
+            before = reborn_status(args.host)
             theme = (ROOT / "tests/fixtures/theme-valid.zip").read_bytes()
             header = b"HAXX\0\x05\0\0" + len(theme).to_bytes(4, "big") + bytes(4)
             with socket.create_connection((args.host, 4299), timeout=5) as connection:
@@ -637,6 +646,13 @@ def main():
             saved_theme = profile / "Wii/title/00010001/48424345/data/theme.zip"
             if not saved_theme.is_file() or saved_theme.read_bytes() != theme:
                 raise RuntimeError("received theme archive did not persist intact")
+            after = reborn_status(args.host)
+            result["theme_upload_status"] = {
+                "payload_sha256": hashlib.sha256(theme).hexdigest(),
+                "before": {key: before[key] for key in ("upload", "receive") if key in before},
+                "after": {key: after[key] for key in ("upload", "receive") if key in after},
+                "persisted": True,
+            }
             print("Received theme applied without a confirmation prompt", flush=True)
         if args.wiiload_eof:
             header = b"HAXX\0\x05\0\x02\0\0\0\x04\0\0\0\0"
