@@ -232,6 +232,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     let mut devfile_transfer_identity: Option<(u8, String)> = None;
     let mut devfile_transfer_started_at = 0;
     let mut devfile_catalog_generation = 0;
+    let mut controller_dashboard = hbc_rs::controller_dashboard::ControllerDashboard::default();
     ogc_system::report(format_args!(
         "HBC: startup complete; entering render loop\n"
     ));
@@ -668,8 +669,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
         if first_frame {
             ogc_system::report(format_args!("HBC: first controller scan starting\n"));
         }
-        let mut frame = match hbc_rs::platform::input::scan() {
-            Ok(frame) => frame,
+        let (mut frame, controller_snapshot) = match hbc_rs::platform::input::scan_with_snapshot() {
+            Ok((frame, snapshot)) => (frame, Some(snapshot)),
             Err(error) => {
                 ogc_system::report(format_args!(
                     "HBC: controller input scan failed: {error:?}\n"
@@ -682,7 +683,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                         hbc_rs::app::NoticeKind::Warning,
                     );
                 }
-                hbc_rs::platform::input::InputFrame::default()
+                (hbc_rs::platform::input::InputFrame::default(), None)
             }
         };
         #[cfg(feature = "startup-diagnostics")]
@@ -696,6 +697,60 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             startup.runtime().controller().screen == hbc_rs::app::Screen::MainMenu,
             &mut frame,
         );
+        if let Some(snapshot) = controller_snapshot {
+            let was_open = controller_dashboard.is_open();
+            let old_slots = *controller_dashboard.slots();
+            let can_open = matches!(
+                startup.runtime().controller().screen,
+                hbc_rs::app::Screen::Browser | hbc_rs::app::Screen::MainMenu
+            );
+            let (consumed, search) = controller_dashboard.update(
+                &snapshot,
+                hbc_rs::platform::input::take_console_sync_press(),
+                can_open,
+            );
+            let open = controller_dashboard.is_open();
+            if was_open != open || open && old_slots != *controller_dashboard.slots() {
+                let (wired, wireless) = controller_dashboard.slots().iter().enumerate().fold(
+                    (0u8, 0u8),
+                    |(wired, wireless), (index, player)| match player {
+                        Some(player)
+                            if matches!(
+                                player.id.source,
+                                ogc_controller::ControllerSource::GameCube(_)
+                            ) =>
+                        {
+                            (wired | (1 << index), wireless)
+                        }
+                        Some(_) => (wired, wireless | (1 << index)),
+                        None => (wired, wireless),
+                    },
+                );
+                ogc_system::report(format_args!(
+                    "HBC_UI_EVENT v=1 name=controller_dashboard open={} wired={} wireless={}\n",
+                    u8::from(open),
+                    wired,
+                    wireless,
+                ));
+            }
+            if search {
+                let diagnostics = wpad_sys::bluetooth_diagnostics();
+                let accepted = diagnostics.searching
+                    || wpad_sys::search_bluetooth_hid() == wpad_sys::WPAD_ERR_NONE as i32;
+                controller_dashboard.set_status(
+                    (!accepted).then_some("Could not start Bluetooth search. Press SYNC to retry."),
+                );
+                ogc_system::report(format_args!(
+                    "HBC_UI_EVENT v=1 name=controller_discovery accepted={}\n",
+                    u8::from(accepted)
+                ));
+            }
+            if consumed {
+                frame = hbc_rs::platform::input::InputFrame::default();
+            }
+        } else if controller_dashboard.is_open() {
+            frame = hbc_rs::platform::input::InputFrame::default();
+        }
         let storage_scan_pending = startup.storage_scan_pending();
         // Device probes own storage in their worker. Menu input stays active;
         // operations that need storage validate worker ownership at the backend.
@@ -887,6 +942,14 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
         }
         if storage_scan_pending {
             scene.storage_loading();
+        }
+        if controller_dashboard.is_open() {
+            let searching = wpad_sys::bluetooth_diagnostics().searching;
+            scene = hbc_rs::render::controller_dashboard_frame(
+                startup.logical_width(),
+                &controller_dashboard,
+                searching,
+            );
         }
         if first_frame {
             ogc_system::report(format_args!("HBC: first GX scene drawing starting\n"));

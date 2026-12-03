@@ -33,6 +33,21 @@ static WPAD_VIEW_WIDTH: AtomicU32 = AtomicU32::new(0);
 static WPAD_VIEW_HEIGHT: AtomicU32 = AtomicU32::new(0);
 #[cfg(target_arch = "powerpc")]
 static mut CONTROLLER_MANAGER: ControllerManager = ControllerManager::new();
+
+#[cfg(target_arch = "powerpc")]
+static CONSOLE_SYNC_PRESSED: AtomicBool = AtomicBool::new(false);
+
+#[cfg(target_arch = "powerpc")]
+unsafe extern "C" fn on_console_sync(held: u32) {
+    if held == 0 {
+        CONSOLE_SYNC_PRESSED.store(true, Ordering::Release);
+    }
+}
+
+#[cfg(target_arch = "powerpc")]
+pub fn take_console_sync_press() -> bool {
+    CONSOLE_SYNC_PRESSED.swap(false, Ordering::AcqRel)
+}
 #[cfg(target_arch = "powerpc")]
 static mut RIGHT_STICK_MAPPER: DigitalStickMapper<MAX_CONTROLLERS> = DigitalStickMapper::new();
 
@@ -640,6 +655,8 @@ fn configure_wpad(view_width: u32, view_height: u32) -> Result<(), i32> {
 
 #[cfg(target_arch = "powerpc")]
 pub fn initialize(view_width: u16, view_height: u16) -> Result<(), i32> {
+    CONSOLE_SYNC_PRESSED.store(false, Ordering::Release);
+    wpad_sys::set_host_sync_button_callback(Some(on_console_sync));
     #[cfg(feature = "startup-diagnostics")]
     super::diagnostics::mark("PAD INIT");
     // SAFETY: HBC owns this manager from startup on its single main thread.
@@ -688,6 +705,11 @@ pub fn initialize(view_width: u16, view_height: u16) -> Result<(), i32> {
 /// Scan GameCube port zero and Wii Remote channels using HBC pointer ownership.
 #[cfg(target_arch = "powerpc")]
 pub fn scan() -> Result<InputFrame, InputScanError> {
+    scan_with_snapshot().map(|(frame, _)| frame)
+}
+
+#[cfg(target_arch = "powerpc")]
+pub fn scan_with_snapshot() -> Result<(InputFrame, ControllerSnapshot), InputScanError> {
     use wpad_sys as wpad;
 
     diagnostic_scan_mark("WPAD SCAN START");
@@ -792,7 +814,7 @@ pub fn scan() -> Result<InputFrame, InputScanError> {
         pointer_pressed = pointer_confirm_pressed(true, mapped.down);
     }
     let pointer_held = pointer_confirm_held(owner.is_some(), mapped.held);
-    Ok(InputFrame {
+    let frame = InputFrame {
         pressed: inputs(mapped.down),
         held: inputs(mapped.held),
         released: inputs(mapped.up),
@@ -802,7 +824,8 @@ pub fn scan() -> Result<InputFrame, InputScanError> {
         stick_scroll_pixels: stick_scroll,
         stick_navigation: inputs(stick_navigation),
         screenshot_requested: screenshot_chord(mapped.down, mapped.held),
-    })
+    };
+    Ok((frame, raw.snapshot))
 }
 
 #[cfg(target_arch = "powerpc")]

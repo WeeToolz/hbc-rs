@@ -656,6 +656,7 @@ dependencies = [
  "ogc-filesystem-sys",
  "ogc-ipc",
  "ogc-lwp-sys",
+ "ogc-runtime",
  "ogc-sys",
 ]
 

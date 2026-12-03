@@ -31,6 +31,23 @@ Maintain libogc changes in that repository, and record the exact revision and
 local changes for each test build. Older HBC results apply to their recorded
 builds. The host tests do not exercise Wii hardware.
 
+## Controller dashboard
+
+From the app list or HBC menu, press **Plus + Minus** on a Wii Remote,
+**Z + Start** on a native GameCube pad, **Start + Select** on a gamepad
+with both buttons, or **SL + SR** on a single Joy-Con.
+
+- Tap the red **SYNC** button on the Wii to open the dashboard and start
+  Bluetooth discovery. Press **Down** inside the dashboard to start a scan
+  from a controller. Put the controller you want to connect in pairing mode.
+- A native GameCube controller automatically takes the slot that matches its
+  port. Other controllers can join the first open slot with **1 + 2**,
+  **L + R**, or **SL + SR**. If a wired pad is plugged into an occupied port,
+  it takes that slot. The displaced player can join another open slot.
+- Press **Start**, **Plus**, or **SL** on a joined controller to confirm.
+  Press **Home** or **B** on a native GameCube pad to close the dashboard.
+  **B** or **SR** on a joined wireless controller releases its slot.
+
 ## Wii build
 
 From `hbc-rs`, build the ELF with the target and linker script from WeeToolz:

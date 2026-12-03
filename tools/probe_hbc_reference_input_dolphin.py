@@ -19,7 +19,9 @@ from dolphin_test_support import (
 )
 from dolphin_capture_config import configure_capture_profile
 from test_channel_wad_dolphin import capture_screenshot
-from test_hbc_ui_dolphin import RemotePipe, configure_profile, make_sd_fixture, set_initial_sort
+from test_hbc_ui_dolphin import (
+    RemotePipe, configure_profile, make_sd_fixture, set_initial_sort, wait_for_events,
+)
 
 
 def sha256_file(path):
@@ -47,6 +49,8 @@ def main():
                         help='Seconds to allow the selected app to draw its first frame (5..180)')
     parser.add_argument('--load-focus-left', action='store_true',
                         help='Move left from Back to Load in Rust HBC app details')
+    parser.add_argument('--controller-dashboard', action='store_true',
+                        help='Verify the Rust HBC controller dashboard and port-three reservation')
     parser.add_argument('--verify-app-entry', action='store_true',
                         help='Check that execution reaches the selected DOL entry with its loaded bytes')
     parser.add_argument('--debug-port', type=int, default=55287)
@@ -61,6 +65,8 @@ def main():
     temp_root = args.temp_root.resolve()
     temp_root.mkdir(parents=True, exist_ok=True)
     app_dir = args.app_dir.resolve(strict=True) if args.app_dir else None
+    if args.controller_dashboard and app_dir is not None:
+        parser.error('--controller-dashboard cannot be combined with --app-dir')
     sd_image = args.sd_image
     if sd_image is not None:
         sd_image = sd_image.resolve(strict=True)
@@ -131,6 +137,12 @@ def main():
             set_initial_sort(profile)
             remote_fd = configure_profile(
                 profile, config / 'Dolphin.ini', sd_image if app_dir is not None else None)
+            if args.controller_dashboard:
+                with (config / 'WiimoteNew.ini').open('a') as mapping:
+                    mapping.write(
+                        'Buttons/+ = `Pipe/0/hbc-ui-remote:Button L`\n'
+                        'Buttons/- = `Pipe/0/hbc-ui-remote:Button R`\n'
+                        'Buttons/Home = `Pipe/0/hbc-ui-remote:Button START`\n')
             if app_dir is not None:
                 with (config / 'WiimoteNew.ini').open('a') as mapping:
                     mapping.write('IR/Hide = `Pipe/0/hbc-ui-remote:Button Z`\n')
@@ -152,6 +164,9 @@ def main():
                     '-u', str(profile), '-e', str(image)]
                 if args.dolphin_arch:
                     command[:0] = ['/usr/bin/arch', f'-{args.dolphin_arch}']
+                if args.controller_dashboard:
+                    command += ['-C', 'Dolphin.Core.SIDevice0=0',
+                                '-C', 'Dolphin.Core.SIDevice2=6']
                 if args.verify_app_entry:
                     command += ['-d', '-C', f'Dolphin.General.GDBPort={args.debug_port}',
                                 '-C', 'Dolphin.Core.CPUThread=False']
@@ -194,6 +209,45 @@ def main():
                     print(json.dumps(result['stages'][-1]), flush=True)
 
                 time.sleep(10)
+                if args.controller_dashboard:
+                    log = profile / 'Logs/dolphin.log'
+
+                    def roster(opened, wireless, after_count=0):
+                        return wait_for_events(
+                            log,
+                            lambda event: event['name'] == 'controller_dashboard'
+                            and event.get('open') == str(opened)
+                            and event.get('wired') == '4'
+                            and event.get('wireless') == str(wireless),
+                            12, 'controller dashboard roster', after_count=after_count,
+                        )
+
+                    remote.send('PRESS L')
+                    remote.send('PRESS R')
+                    remote.send('RELEASE R')
+                    remote.send('RELEASE L')
+                    opened, events = roster(1, 0)
+                    capture('controller-dashboard-open')
+                    remote.send('PRESS X')
+                    remote.send('PRESS Y')
+                    remote.send('RELEASE Y')
+                    remote.send('RELEASE X')
+                    joined, events = roster(1, 1, len(events))
+                    capture('controller-dashboard-joined')
+                    remote.button('D_DOWN')
+                    discovery, events = wait_for_events(
+                        log,
+                        lambda event: event['name'] == 'controller_discovery'
+                        and event.get('accepted') == '1',
+                        12, 'Bluetooth discovery submission', after_count=len(events),
+                    )
+                    remote.button('START')
+                    closed, _ = roster(0, 1, len(events))
+                    result['controller_dashboard'] = [opened, joined, closed]
+                    result['controller_discovery'] = discovery
+                    result['input_verification'] = 'verified'
+                    result['capture_complete'] = True
+                    return
                 if app_dir is not None:
                     # Hide the pointer, then choose the sole entry with the
                     # D-pad. C Reborn focuses Load when details open.

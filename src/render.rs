@@ -430,6 +430,138 @@ pub struct HitTarget {
     pub bounds: Rect,
 }
 
+/// Draw the active controller roster with the browser's normal frame renderer.
+pub fn controller_dashboard_frame(
+    width: u16,
+    dashboard: &crate::controller_dashboard::ControllerDashboard,
+    searching: bool,
+) -> Frame {
+    use ogc_controller::{ControllerKind, ControllerSource};
+    let mut frame = Frame {
+        logical_width: width,
+        ..Frame::default()
+    };
+    let full = f32::from(width);
+    let content = (full - 64.0).min(640.0);
+    let left = (full - content) / 2.0;
+    let dark = Color::rgb(23, 34, 48);
+    let light = Color::rgb(232, 239, 238);
+    let ink = Color::rgb(28, 47, 60);
+    let white = Color::rgb(250, 253, 252);
+    let accent = Color::rgb(10, 99, 113);
+    frame.fill(
+        Rect {
+            x: 0.0,
+            y: 0.0,
+            width: full,
+            height: 480.0,
+        },
+        dark,
+    );
+    frame.fill(
+        Rect {
+            x: 0.0,
+            y: 136.0,
+            width: full,
+            height: 226.0,
+        },
+        light,
+    );
+    frame.text(left, 46.0, "CONTROLLERS", 3.0, white, 24);
+    frame.text(
+        left,
+        88.0,
+        "Console SYNC: Find Bluetooth controllers",
+        2.0,
+        white,
+        49,
+    );
+    frame.text(
+        left,
+        151.0,
+        "GameCube pads use their numbered ports",
+        2.0,
+        ink,
+        47,
+    );
+    let card_width = (content - 24.0) / 4.0;
+    for (index, player) in dashboard.slots().iter().enumerate() {
+        let x = left + index as f32 * (card_width + 8.0);
+        let card = Rect {
+            x,
+            y: 183.0,
+            width: card_width,
+            height: 133.0,
+        };
+        let border = if player.is_some() {
+            accent
+        } else {
+            Color::rgb(159, 176, 182)
+        };
+        frame.fill(card, border);
+        frame.fill(
+            Rect {
+                x: x + 2.0,
+                y: card.y + 2.0,
+                width: card_width - 4.0,
+                height: card.height - 4.0,
+            },
+            if player.is_some() { white } else { light },
+        );
+        frame.text(
+            x + 8.0,
+            199.0,
+            &format!("PLAYER {}", index + 1),
+            2.0,
+            ink,
+            8,
+        );
+        if let Some(player) = player {
+            let wired = matches!(player.id.source, ControllerSource::GameCube(_));
+            let label = match player.kind {
+                ControllerKind::GameCube => "GameCube",
+                ControllerKind::WiiRemote => "Wii Remote",
+                ControllerKind::WiiClassic => "Classic",
+                ControllerKind::WiiUPro => "Wii U Pro",
+                ControllerKind::SwitchPro => "Switch Pro",
+                ControllerKind::JoyConLeft | ControllerKind::JoyConRight => "Joy-Con",
+                ControllerKind::JoyConPair => "Joy-Con Pair",
+                ControllerKind::XboxOne => "Xbox Pad",
+                _ => "Gamepad",
+            };
+            frame.text(x + 8.0, 236.0, label, 1.5, ink, 13);
+            frame.text(
+                x + 8.0,
+                276.0,
+                if wired { "WIRED PORT" } else { "JOINED" },
+                1.5,
+                accent,
+                10,
+            );
+        } else {
+            frame.text(x + 8.0, 245.0, "OPEN", 2.0, ink, 5);
+        }
+    }
+    frame.text(left, 331.0, "Join: 1+2, L+R or Joy-Con SL+SR", 2.0, ink, 42);
+    let status = if searching {
+        "Searching. Put your controller in pairing mode."
+    } else {
+        dashboard
+            .status()
+            .unwrap_or("Press the red SYNC button on the Wii, or press Down.")
+    };
+    frame.text(left, 384.0, status, 1.5, white, 62);
+    frame.text(
+        left,
+        403.0,
+        "Ready: Start/Plus/SL   Back: Home or wired B",
+        1.5,
+        white,
+        54,
+    );
+    frame
+}
+
 impl Frame {
     /// Resolve pending memos with the font face used by the production renderer.
     pub fn resolve_memos(
