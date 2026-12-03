@@ -62,6 +62,10 @@ def main():
                         help='Check the caller stack frame at the Rust DOL runtime entry from its ELF')
     parser.add_argument('--system-init-entry', type=lambda value: int(value, 0),
                         help='Check entry to and return from sys_init at the address from the matching ELF')
+    parser.add_argument('--startup-main-entry', type=lambda value: int(value, 0),
+                        help='Read argc, argv and the loader descriptor at Rust main in the matching ELF')
+    parser.add_argument('--invalid-startup-argv', action='store_true',
+                        help='Use Dolphin GDB to give Rust an argument range crossing the MEM1 limit')
     parser.add_argument('--debug-port', type=int, default=55287)
     parser.add_argument('--mmu', action='store_true',
                         help='Enable Dolphin MMU emulation to match an MMU-enabled user profile')
@@ -85,6 +89,10 @@ def main():
         parser.error('--startup-runtime-entry requires --verify-app-entry')
     if args.system_init_entry is not None and not args.verify_app_entry:
         parser.error('--system-init-entry requires --verify-app-entry')
+    if args.startup_main_entry is not None and not args.verify_app_entry:
+        parser.error('--startup-main-entry requires --verify-app-entry')
+    if args.invalid_startup_argv and args.startup_main_entry is None:
+        parser.error('--invalid-startup-argv requires --startup-main-entry')
     if args.load_focus_left and app_dir is None:
         parser.error('--load-focus-left requires --app-dir')
     if args.xfb_pointer_address is not None and not args.verify_app_entry:
@@ -347,6 +355,25 @@ def main():
                             result['startup_stack'] = {'runtime_entry': hex(runtime_entry),
                                                        'address': hex(stack), 'back_chain': 0}
                             debug.breakpoint(runtime_entry, False)
+                        if args.invalid_startup_argv:
+                            if loaded[4:12] != b'_arg_arg' or int.from_bytes(loaded[16:20], 'big') < 2:
+                                raise RuntimeError('Invalid argument trial requires a populated loader descriptor')
+                            invalid_source = 0x817fffff
+                            debug.write(entry + 12, invalid_source.to_bytes(4, 'big'))
+                            result['invalid_startup_argv'] = hex(invalid_source)
+                        if args.startup_main_entry is not None:
+                            main_entry = args.startup_main_entry
+                            debug.breakpoint(main_entry)
+                            debug.send('c')
+                            debug.stopped_at(main_entry, 30)
+                            debug.breakpoint(main_entry, False)
+                            descriptor = debug.memory(entry + 8, 24)
+                            argc = int(debug.command('p03'), 16)
+                            argv = int(debug.command('p04'), 16)
+                            result['startup_main'] = {'entry': hex(main_entry), 'argc': argc,
+                                                      'argv': hex(argv), 'descriptor': descriptor.hex()}
+                            if args.invalid_startup_argv and (argc or argv or descriptor != bytes(24)):
+                                raise RuntimeError('Rust main received a rejected loader descriptor')
                         if args.system_init_entry is not None:
                             init_entry = args.system_init_entry
                             debug.breakpoint(init_entry)
