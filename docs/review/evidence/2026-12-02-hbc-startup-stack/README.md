@@ -30,5 +30,26 @@ The Rust browser appeared after the debugger resumed execution.
   `--app-dir target/wii-sd/apps/hbc-rs --verify-app-entry --startup-runtime-entry 0x801589a8 --post-launch-seconds 8`.
 - [Run record](result.json) and [first frame log](startup.log.txt).
 
-This fixes the out-of-bounds startup store. A physical Wii launch must confirm
-whether it also fixes the reported black screen.
+This fixes the out-of-bounds startup store.
+
+## Physical retest and loader argument comparison
+
+The user reported that HBC Rust still did not start from its SD app folder and
+that HBC Reborn C did start from its folder. After the retest, macOS read back
+`apps/hbc-rs/boot.dol` with the new SHA-256 above. Both SD app DOLs matched their
+local sources byte for byte. Both app metadata files request the same
+`no_ios_reload` and `ahb_access` flags.
+
+The C DOL has no `_arg` marker at entry + 4. In the prior Dolphin run, C
+Reborn wrote the argument magic and a 26-byte command line pointer at
+`0x8132fc00` when it launched the Rust DOL. Rust reads that block before
+clearing BSS. A second Dolphin run used the same C loader, SD app path and
+metadata. The only change to the Rust DOL was replacing the four marker bytes
+at file offset `0x104` with zeros. The resulting SHA-256 was
+`bb4c9e5b3fcb8a04caf7d20ab369ef5ded80e79508d34288876cc59bc1e118b8`.
+
+The debugger saw a zeroed argument block, verified the same caller stack, and
+the app queued its first framebuffer. Both variants work in Dolphin. A
+physical comparison can now isolate the argument handoff from later startup.
+The modified DOL ran only in a private Dolphin profile. The temporary
+profile and modified DOL were removed after the run.
