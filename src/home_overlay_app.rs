@@ -37,6 +37,7 @@ pub enum Page {
     Dev,
     Exit,
     WiiMote,
+    Hbc,
 }
 
 /// The application must opt in to optional functionality. An absent callback
@@ -62,6 +63,20 @@ const EXIT_LABELS: [&str; 4] = [
     "System Menu",
     "Restart Wii",
     "Power off",
+];
+const HBC_LABELS: [&str; 5] = [
+    "About",
+    "Launch BootMii",
+    "Exit to System Menu",
+    "Shutdown",
+    "Restart network",
+];
+const HBC_REQUESTS: [Request; 5] = [
+    Request::AboutHbc,
+    Request::LaunchBootMii,
+    Request::ReturnToSystemMenu,
+    Request::PowerOff,
+    Request::RestartNetwork,
 ];
 const WM_LABELS: [&str; 2] = ["Find remotes", "Disconnect remotes"];
 const EXIT_REQUESTS: [Request; 4] = [
@@ -99,6 +114,7 @@ pub struct AppHomeOverlay {
     confirm: Option<Request>,
     capabilities: Capabilities,
     slots: [Option<Slot>; 2],
+    hbc_bootmii: Option<bool>,
 }
 
 impl Default for AppHomeOverlay {
@@ -110,6 +126,7 @@ impl Default for AppHomeOverlay {
             wait_home_release: false,
             confirm: None,
             capabilities: Capabilities::default(),
+            hbc_bootmii: None,
             slots: [
                 None,
                 Some(Slot {
@@ -157,6 +174,17 @@ impl AppHomeOverlay {
         }
     }
 
+    /// Enable the loader's own menu. All other applications retain their slots.
+    pub fn configure_hbc(&mut self, bootmii_available: bool) {
+        self.hbc_bootmii = Some(bootmii_available);
+        self.set_capabilities(Capabilities {
+            can_save: true,
+            can_find_remotes: true,
+            can_disconnect_remotes: true,
+            ..Capabilities::default()
+        });
+    }
+
     fn open(&mut self, require_release: bool) -> Result<(), OverlayError> {
         self.control.open()?;
         self.page = Page::Strip;
@@ -175,7 +203,8 @@ impl AppHomeOverlay {
         match self.page {
             Page::Strip => 5,
             Page::Dev | Page::WiiMote => 2,
-            Page::Exit => 4,
+            Page::Exit => EXIT_REQUESTS.len(),
+            Page::Hbc => HBC_REQUESTS.len(),
         }
     }
 
@@ -183,7 +212,7 @@ impl AppHomeOverlay {
         match self.page {
             Page::Strip => match index {
                 0 | 2 | 4 => true,
-                1 => self.slots[0].is_some(),
+                1 => self.hbc_bootmii.is_some() || self.slots[0].is_some(),
                 3 => self.slots[1].is_some(),
                 _ => false,
             },
@@ -192,7 +221,10 @@ impl AppHomeOverlay {
                 1 => self.capabilities.can_save,
                 _ => false,
             },
-            Page::Exit => index < EXIT_REQUESTS.len(),
+            Page::Exit => index < EXIT_REQUESTS.len() && (index != 0 || self.hbc_bootmii.is_none()),
+            Page::Hbc => {
+                index < HBC_REQUESTS.len() && (index != 1 || self.hbc_bootmii == Some(true))
+            }
             Page::WiiMote => match index {
                 0 => self.capabilities.can_find_remotes,
                 1 => self.capabilities.can_disconnect_remotes,
@@ -207,6 +239,7 @@ impl AppHomeOverlay {
 
     fn strip_label(&self, index: usize) -> &'static str {
         match index {
+            1 if self.hbc_bootmii.is_some() => "HBC",
             1 => self.slots[0].map_or("", |slot| slot.label),
             3 => self.slots[1].map_or("", |slot| slot.label),
             _ => STRIP_LABELS.get(index).copied().unwrap_or(""),
@@ -226,6 +259,7 @@ impl AppHomeOverlay {
             Page::Strip => self.strip_label(index),
             Page::Dev => DEV_LABELS.get(index).copied().unwrap_or(""),
             Page::Exit => EXIT_LABELS.get(index).copied().unwrap_or(""),
+            Page::Hbc => HBC_LABELS.get(index).copied().unwrap_or(""),
             Page::WiiMote => WM_LABELS.get(index).copied().unwrap_or(""),
         }
     }
@@ -265,6 +299,7 @@ impl AppHomeOverlay {
                 _ => None,
             },
             Page::Dev => DEV_REQUESTS.get(self.selected).copied(),
+            Page::Hbc => HBC_REQUESTS.get(self.selected).copied(),
             Page::Exit => EXIT_REQUESTS.get(self.selected).copied(),
             Page::WiiMote => WM_REQUESTS.get(self.selected).copied(),
         }
@@ -299,6 +334,7 @@ impl AppHomeOverlay {
                 } else {
                     self.selected = match self.page {
                         Page::Dev => 0,
+                        Page::Hbc => 1,
                         Page::Exit => 2,
                         Page::WiiMote => 4,
                         Page::Strip => unreachable!(),
@@ -315,6 +351,7 @@ impl AppHomeOverlay {
                 if self.page == Page::Strip {
                     let page = match self.selected {
                         0 => Some(Page::Dev),
+                        1 if self.hbc_bootmii.is_some() => Some(Page::Hbc),
                         2 => Some(Page::Exit),
                         4 => Some(Page::WiiMote),
                         _ => None,
@@ -331,7 +368,8 @@ impl AppHomeOverlay {
                     if matches!(
                         request,
                         Request::RestartApp | Request::RestartConsole | Request::PowerOff
-                    ) && self.confirm != Some(request)
+                    ) && self.page != Page::Hbc
+                        && self.confirm != Some(request)
                     {
                         self.confirm = Some(request);
                         return Ok(FrameAction::None);
@@ -412,6 +450,7 @@ impl AppHomeOverlay {
         {
             let title = match self.page {
                 Page::Dev => "DEV",
+                Page::Hbc => "The Homebrew Channel",
                 Page::Exit => "Exit",
                 Page::WiiMote => "WiiMote",
                 Page::Strip => "",
@@ -476,7 +515,7 @@ impl AppHomeOverlay {
         for i in 0..5 {
             let active = self.page == Page::Strip && self.selected == i;
             let empty_slot = match i {
-                1 => self.slots[0].is_none(),
+                1 => self.hbc_bootmii.is_none() && self.slots[0].is_none(),
                 3 => self.slots[1].is_none(),
                 _ => false,
             };
@@ -555,6 +594,31 @@ mod tests {
         ui.tick(Some(Key::Home), true).unwrap();
         ui.tick(None, false).unwrap();
     }
+    #[test]
+    fn hbc_slot_reuses_shared_navigation_and_closes_for_hbc_actions() {
+        for bootmii in [false, true] {
+            let mut ui = AppHomeOverlay::default();
+            ui.configure_hbc(bootmii);
+            ui.open_programmatically().unwrap();
+            ui.tick(Some(Key::Left), false).unwrap();
+            ui.tick(Some(Key::Confirm), false).unwrap();
+            assert_eq!(ui.page(), Page::Hbc);
+            assert_eq!(ui.item_label(0), "About");
+            assert_eq!(ui.item_enabled(1), bootmii);
+            let action = ui.tick(Some(Key::Confirm), false).unwrap();
+            assert_eq!(action, FrameAction::Perform(Request::AboutHbc));
+            ui.complete(Request::AboutHbc, OperationResult::Succeeded)
+                .unwrap();
+            assert!(!ui.is_open());
+
+            ui.open_programmatically().unwrap();
+            ui.tick(Some(Key::Confirm), false).unwrap();
+            assert_eq!(ui.page(), Page::Exit);
+            assert!(!ui.item_enabled(0));
+            assert_eq!(ui.selected(), 1);
+        }
+    }
+
     #[test]
     fn strip_has_reborn_slot_order_and_shot_by_default() {
         let mut ui = AppHomeOverlay::default();

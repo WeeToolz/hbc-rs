@@ -37,6 +37,9 @@ pub enum Request {
     ReturnToSystemMenu,
     RestartConsole,
     PowerOff,
+    AboutHbc,
+    LaunchBootMii,
+    RestartNetwork,
 }
 
 /// The adapter must report the result of each operation, including failures.
@@ -110,6 +113,9 @@ impl OverlayControl {
                             | Request::RestartConsole
                             | Request::PowerOff
                             | Request::RestartApp
+                            | Request::AboutHbc
+                            | Request::LaunchBootMii
+                            | Request::RestartNetwork
                     )
                 {
                     self.open = false;
