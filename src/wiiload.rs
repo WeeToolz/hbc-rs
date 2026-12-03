@@ -190,7 +190,7 @@ pub fn reborn_transfer_line(progress: RebornTransferProgress<'_>) -> Option<Rebo
     };
     let chars: Vec<char> = name.chars().collect();
     let room = max_chars
-        .saturating_sub(verb.chars().count() + 1 + percent.chars().count())
+        .saturating_sub(verb.chars().count() + 1 + "  100%".len())
         .max(1);
     if chars.len() <= room {
         return Some(RebornTransferLine {
@@ -883,6 +883,31 @@ mod tests {
         assert!(truncated.message.ends_with("..."));
         assert!(truncated.split_percent);
         assert_eq!(truncated.percent, "  50%");
+    }
+
+    #[test]
+    fn transfer_name_window_reserves_space_for_full_percentage() {
+        let line = |completed| {
+            reborn_transfer_line(RebornTransferProgress {
+                operation: b'p',
+                name: "abcdefgh",
+                completed,
+                total: 100,
+                style: RebornTransferStyle::Truncate,
+                elapsed_ms: 0,
+                max_chars: 22,
+                receiving: "Receiving",
+                sending: "Sending",
+            })
+            .unwrap()
+        };
+
+        let initial = line(0);
+        let finished = line(100);
+        assert!(initial.split_percent);
+        assert_eq!(initial.message, finished.message);
+        assert_eq!(initial.percent, "  0%");
+        assert_eq!(finished.percent, "  100%");
     }
 
     #[test]
