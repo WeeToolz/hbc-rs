@@ -1862,13 +1862,20 @@ pub fn browser_frame_with_language(
                 308.0,
             );
             frame.hit_target(PointerTarget::WiiloadMemo, rect(88, 116, 464, 200));
+            let no_countdown = controller
+                .wiiload_confirmation_seconds()
+                .map(|seconds| format!("{} ({seconds})", tr("No")));
             for (index, yes) in [true, false].iter().enumerate() {
                 let bounds = frame.button(
                     100.0 + index as f32 * 240.0,
                     324.0,
                     ButtonSize::Small,
                     controller.wiiload_confirmation_yes() == *yes,
-                    if *yes { tr("Yes") } else { tr("No") },
+                    if *yes {
+                        tr("Yes")
+                    } else {
+                        no_countdown.as_deref().unwrap_or_else(|| tr("No"))
+                    },
                     text_color,
                 );
                 frame.hit_target(PointerTarget::WiiloadChoice { yes: *yes }, bounds);

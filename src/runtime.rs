@@ -68,6 +68,16 @@ impl AppRuntime {
         self.controller.request_wiiload_zip_confirmation();
     }
 
+    pub fn request_timed_wiiload_zip_confirmation(&mut self, now_ms: u64) {
+        self.controller
+            .request_timed_wiiload_zip_confirmation(now_ms);
+    }
+
+    pub fn update_wiiload_confirmation_timer(&mut self, now_ms: u64, pressed: bool) -> Action {
+        self.controller
+            .update_wiiload_confirmation_timer(now_ms, pressed)
+    }
+
     pub fn set_wiiload_confirmation_text(&mut self, text: String) {
         self.controller.set_wiiload_confirmation_text(text);
     }

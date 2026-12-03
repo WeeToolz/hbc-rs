@@ -282,6 +282,7 @@ pub struct AppController {
     memo_drag_target: Option<PointerTarget>,
     delete_confirmation_yes: bool,
     wiiload_confirmation_yes: bool,
+    wiiload_confirmation_timer: Option<(u64, u64)>,
     wiiload_confirmation_text: String,
     wiiload_confirmation_scroll: usize,
     wiiload_confirmation_max_scroll: usize,
@@ -351,6 +352,7 @@ impl AppController {
     }
 
     pub fn request_wiiload_zip_confirmation(&mut self) {
+        self.wiiload_confirmation_timer = None;
         self.wiiload_confirmation_yes = false;
         self.wiiload_confirmation_text = String::from("Extract the received ZIP file?");
         self.wiiload_confirmation_scroll = 0;
@@ -361,7 +363,40 @@ impl AppController {
         self.screen = Screen::WiiloadConfirm;
     }
 
+    pub fn request_timed_wiiload_zip_confirmation(&mut self, now_ms: u64) {
+        const TIMEOUT_SECONDS: u64 = 10;
+        self.request_wiiload_zip_confirmation();
+        self.wiiload_confirmation_timer = Some((
+            now_ms.saturating_add(TIMEOUT_SECONDS * 1000),
+            TIMEOUT_SECONDS,
+        ));
+    }
+
+    pub fn wiiload_confirmation_seconds(&self) -> Option<u64> {
+        self.wiiload_confirmation_timer.map(|(_, seconds)| seconds)
+    }
+
+    pub fn update_wiiload_confirmation_timer(&mut self, now_ms: u64, pressed: bool) -> Action {
+        if self.screen != Screen::WiiloadConfirm
+            || self.confirmation_action != Some(ConfirmationAction::AcceptReceivedZip)
+        {
+            self.wiiload_confirmation_timer = None;
+            return Action::None;
+        }
+        let Some((deadline, _)) = self.wiiload_confirmation_timer else {
+            return Action::None;
+        };
+        if now_ms >= deadline {
+            self.wiiload_confirmation_timer = None;
+            return self.handle(Input::Back, &[]);
+        }
+        self.wiiload_confirmation_timer =
+            (!pressed).then_some((deadline, (deadline - now_ms).div_ceil(1000)));
+        Action::None
+    }
+
     fn request_unbacked_network_save_confirmation(&mut self) {
+        self.wiiload_confirmation_timer = None;
         self.wiiload_confirmation_yes = false;
         self.wiiload_confirmation_text = String::from(
             "This writes the new settings directly to Wii NAND without a backup. If the write fails, the saved network settings can be lost. Continue?",
@@ -2520,6 +2555,43 @@ mod tests {
             Action::DeleteSelected
         );
         assert_eq!(controller.screen, Screen::Browser);
+    }
+
+    #[test]
+    fn unanswered_upload_declines_and_input_stops_the_countdown() {
+        let mut controller = AppController::new();
+        controller.request_timed_wiiload_zip_confirmation(100);
+        assert_eq!(controller.wiiload_confirmation_seconds(), Some(10));
+        assert_eq!(
+            controller.update_wiiload_confirmation_timer(10_099, false),
+            Action::None
+        );
+        assert_eq!(controller.wiiload_confirmation_seconds(), Some(1));
+        assert_eq!(
+            controller.update_wiiload_confirmation_timer(10_100, false),
+            Action::RejectWiiloadZip
+        );
+        assert_eq!(controller.screen, Screen::Browser);
+        assert_eq!(
+            controller.update_wiiload_confirmation_timer(10_101, false),
+            Action::None
+        );
+
+        controller.request_timed_wiiload_zip_confirmation(20_000);
+        assert_eq!(
+            controller.update_wiiload_confirmation_timer(20_500, true),
+            Action::None
+        );
+        assert_eq!(controller.wiiload_confirmation_seconds(), None);
+        assert_eq!(
+            controller.update_wiiload_confirmation_timer(31_000, false),
+            Action::None
+        );
+        assert_eq!(controller.screen, Screen::WiiloadConfirm);
+        assert_eq!(
+            controller.handle(Input::Back, &[]),
+            Action::RejectWiiloadZip
+        );
     }
 
     #[test]

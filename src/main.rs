@@ -577,7 +577,11 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                                         overwrite,
                                     );
                                     pending_zip = Some((payload.data, directory));
-                                    startup.runtime_mut().request_wiiload_zip_confirmation();
+                                    startup
+                                        .runtime_mut()
+                                        .request_timed_wiiload_zip_confirmation(
+                                            hbc_rs::platform::network_restart::now_ms(),
+                                        );
                                     startup
                                         .runtime_mut()
                                         .set_wiiload_confirmation_text(confirmation);
@@ -810,14 +814,22 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
         }
         let screenshot_requested = frame.screenshot_requested;
         let screen_before_input = startup.runtime().controller().screen;
-        #[allow(unused_mut)]
-        let mut actions = startup.runtime_mut().update_frame_with_pointer(
-            &mut frame,
-            pointer_target,
-            pointer.map(|pointer| pointer.y),
-            pointer_pressed,
-            pointer_held,
+        let timeout_action = startup.runtime_mut().update_wiiload_confirmation_timer(
+            hbc_rs::platform::network_restart::now_ms(),
+            !frame.pressed.is_empty() || pointer_pressed,
         );
+        #[allow(unused_mut)]
+        let mut actions = if timeout_action == hbc_rs::app::Action::None {
+            startup.runtime_mut().update_frame_with_pointer(
+                &mut frame,
+                pointer_target,
+                pointer.map(|pointer| pointer.y),
+                pointer_pressed,
+                pointer_held,
+            )
+        } else {
+            alloc::vec![timeout_action]
+        };
         #[cfg(not(feature = "legacy-main-menu"))]
         if home_action != hbc_rs::app::Action::None {
             actions.push(home_action);

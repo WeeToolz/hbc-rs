@@ -26,9 +26,11 @@ the SDK's Dolphin evidence. Its SHA-256 is
 | 3 | Send the app ZIP again with the HBCA Yes flag | `installed`, null error and `Demo` text. The installed boot file matches the fixture. |
 | 4 | Send a malformed ZIP | `error`, `bad_zip`, and `This is not a usable ZIP file`. |
 
-C accepts HBCK Back in its upload confirmation. The Rust HBCK queue
-handles HOME and the HOME overlay. The runner uses HBCI Back to reach
-the Rust upload confirmation's existing decline action.
+The earlier C run sent HBCK Back during the countdown, then waited for
+the result. That run did not establish that HBCK Back caused the decline.
+The [no-input control](../2026-12-03-wiiload-timeout/README.md) isolates the
+countdown. C reads queued HBCK keys in HOME. This earlier Rust run used
+HBCI Back to reach the decline action.
 
 Successful executable handoff reporting, failure cases before payload
 delivery, and physical SD behavior remain open. Rust records a

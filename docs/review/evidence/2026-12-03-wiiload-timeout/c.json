@@ -1,0 +1,62 @@
+{
+  "dol_sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_key_transitions": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "reborn_upload": {
+    "seq": 1,
+    "result": "theme",
+    "error": null,
+    "text": "",
+    "ago_ms": 18
+  },
+  "theme_upload_status": {
+    "payload_sha256": "69079a286de6852be700cf6e19271218ccb7ee71f366763ea61e28f6ec140d26",
+    "before": {
+      "upload": null
+    },
+    "after": {
+      "upload": {
+        "seq": 1,
+        "result": "theme",
+        "error": null,
+        "text": "",
+        "ago_ms": 18
+      }
+    }
+  },
+  "app_uploads": {
+    "declined": {
+      "seq": 2,
+      "result": "declined",
+      "error": null,
+      "text": "",
+      "ago_ms": 17
+    },
+    "unanswered_seconds": 10.829,
+    "installed": {
+      "seq": 3,
+      "result": "installed",
+      "error": null,
+      "text": "Demo",
+      "ago_ms": 351
+    }
+  },
+  "bad_zip_upload": {
+    "seq": 4,
+    "result": "error",
+    "error": "bad_zip",
+    "text": "This is not a usable ZIP file",
+    "ago_ms": 268
+  }
+}

@@ -31,8 +31,9 @@ or protocol with Reborn, test both behaviors.
    uploads. [Matched Dolphin runs](evidence/2026-12-03-wiiload-results/README.md)
    cover themes, decline, install with HBCA Yes, and bad ZIPs. Compare
    executable handoff, failures before payload delivery, and HBCA expiry
-   and one-time use through the receiver. C accepts HBCK Back in the ZIP
-   confirmation. Rust uses HBCI there. Check HBCK routing outside HOME.
+   and one-time use through the receiver.
+   The [ZIP timeout comparison](evidence/2026-12-03-wiiload-timeout/README.md)
+   covers the 10-second decline and the scope of HBCK keys.
    Use a valid retained log and crash record to compare positive HBCL/HBCS
    replies, then
    verify legacy HBCC clear and the separate Rust command. Check HBCN launch

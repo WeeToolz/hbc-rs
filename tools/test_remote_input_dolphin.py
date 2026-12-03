@@ -86,15 +86,7 @@ def wait_upload_result(host, seq, result, error=None, text=""):
     raise RuntimeError(f"upload result timed out: {expected!r}")
 
 
-def send_rust_back(host):
-    args = argparse.Namespace(kind="logical", buttons=["b"], mask=0, hold_ms=120,
-                              release=False, pointer=None, scroll=0,
-                              left_stick=[0, 0], right_stick=[0, 0],
-                              triggers=[0, 0], screenshot=False)
-    client.send_packet(host, 4299, client.make_packet(args))
-
-
-def check_app_uploads(host, send_back):
+def check_app_uploads(host):
     deadline = time.monotonic() + 30
     while reborn_status(host).get("device") != "sd":
         if time.monotonic() >= deadline:
@@ -105,13 +97,12 @@ def check_app_uploads(host, send_back):
     if devfile_request(host, b"S", path)[0] != -2:
         raise RuntimeError("app upload test requires an SD image without Demo")
     archive = (ROOT / "tests/fixtures/wiiload-app.zip").read_bytes()
+    started = time.monotonic()
     send_wiiload(host, archive)
-    deadline = time.monotonic() + 10
-    while ((reborn_status(host)["upload"] or {}).get("seq", 0) < 2
-           and time.monotonic() < deadline):
-        send_back(host)
-        time.sleep(.3)
     declined = wait_upload_result(host, 2, "declined")["upload"]
+    decline_seconds = round(time.monotonic() - started, 3)
+    if not 9 <= decline_seconds <= 20:
+        raise RuntimeError(f"unanswered upload declined after {decline_seconds}s")
     if devfile_request(host, b"S", path)[0] != -2:
         raise RuntimeError("declined upload wrote its boot file")
 
@@ -122,7 +113,7 @@ def check_app_uploads(host, send_back):
     installed = wait_upload_result(host, 3, "installed", text="Demo")["upload"]
     if devfile_request(host, b"G", path) != (0, b"ELF!"):
         raise RuntimeError("installed upload boot file differs from the fixture")
-    return {"declined": declined, "installed": installed}
+    return {"declined": declined, "unanswered_seconds": decline_seconds, "installed": installed}
 
 
 def check_bad_upload(host, seq):
@@ -597,7 +588,7 @@ def main():
                 "after": {key: current[key] for key in ("upload", "receive") if key in current},
             }
             if args.sd_image:
-                result["app_uploads"] = check_app_uploads(args.host, lambda host: send_reborn_keys(host, b"b"))
+                result["app_uploads"] = check_app_uploads(args.host)
             result["bad_zip_upload"] = check_bad_upload(args.host, 4 if args.sd_image else 2)
             # Reborn's network error popup can hold the render loop open for 10 seconds.
             time.sleep(11)
@@ -716,7 +707,7 @@ def main():
                 "persisted": True,
             }
             if args.sd_image:
-                result["app_uploads"] = check_app_uploads(args.host, send_rust_back)
+                result["app_uploads"] = check_app_uploads(args.host)
             result["bad_zip_upload"] = check_bad_upload(args.host, 4 if args.sd_image else 2)
             result.setdefault("cases", []).append(
                 {"case": "wiiload-results", "success": True, "result": 0}
