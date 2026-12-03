@@ -8,6 +8,8 @@ not device behavior.
 The machine-checked source map is [the parity ledger](generated/parity-status.md),
 backed by `config/parity-ledger.csv`. Run `python3 tools/parity.py check` to
 validate its C and Rust source references and generated status report.
+See the [Reborn parity work list](review/reborn-parity-worklist.md) for the
+order of the remaining changes.
 
 ## Reborn parity source baseline
 
