@@ -104,6 +104,10 @@ impl ThemePackage {
         if entries.is_empty() {
             return Err(ThemePackageError::InvalidEntryCount);
         }
+        // Reborn checks all theme names, including entries with no data.
+        if entries.iter().any(|entry| entry.name.contains("..")) {
+            return Err(ThemePackageError::InvalidEntry);
+        }
         plan_extraction(
             &archive,
             ExtractionLimits {
@@ -231,6 +235,24 @@ mod tests {
             ThemePackage::parse(&zip(&[("theme.xml", THEME_XML), ("THEME.XML", THEME_XML)])),
             Err(ThemePackageError::InvalidEntry)
         );
+    }
+
+    #[test]
+    fn rejects_double_dots_in_theme_names_even_when_empty() {
+        for (name, bytes) in [
+            ("notes..txt", b"notes".as_slice()),
+            ("empty..ttf", b"".as_slice()),
+            ("folder../", b"".as_slice()),
+        ] {
+            let data = zip(&[("theme.xml", THEME_XML), (name, bytes)]);
+            assert_eq!(
+                ThemePackage::parse(&data),
+                Err(ThemePackageError::InvalidEntry)
+            );
+        }
+
+        let data = zip(&[("theme.xml", THEME_XML), ("notes.v2.txt", b"notes")]);
+        assert!(ThemePackage::parse(&data).is_ok());
     }
 
     #[test]
