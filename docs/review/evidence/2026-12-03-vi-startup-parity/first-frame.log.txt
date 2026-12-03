@@ -1,0 +1,9 @@
+55:54:428 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: VI mode 0 scanout 672x480 at 24,0
+55:54:491 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX SETUP DONE
+55:54:493 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX FIRST CLEAR QUEUED
+55:54:493 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX FIRST CLEAR DONE
+55:54:493 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX SECOND CLEAR QUEUED
+55:54:494 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX SECOND CLEAR DONE
+55:54:494 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: display enabled after initial GX clears
+55:55:244 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: first framebuffer queued for scanout
+55:55:244 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: first rendered frame ready for scanout

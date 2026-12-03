@@ -226,7 +226,7 @@ impl VideoSystem {
         unsafe { core::arch::asm!("sync", options(nostack, preserves_flags)) };
     }
 
-    /// Show the cleared framebuffer after the renderer has drawn its first frame.
+    /// Show the renderer framebuffer.
     pub fn show(&self) {
         unsafe { ogc_video::set_next_framebuffer(self.framebuffer) };
         ogc_video::set_black(false);
@@ -500,7 +500,12 @@ pub fn initialize(widescreen: bool) -> Result<VideoSystem, VideoError> {
         return Err(VideoError::NoPreferredMode);
     }
     let mut mode = unsafe { *preferred };
-    mode.vi_width = 672;
+    (mode.vi_width, mode.vi_x_origin, mode.vi_y_origin) =
+        super::video_mode::scanout_geometry(mode.vi_tv_mode, mode.vi_height);
+    ogc_system::report(format_args!(
+        "HBC: VI mode {} scanout {}x{} at {},{}\n",
+        mode.vi_tv_mode, mode.vi_width, mode.vi_height, mode.vi_x_origin, mode.vi_y_origin,
+    ));
     #[cfg(feature = "startup-diagnostics")]
     super::diagnostics::mark("VIDEO ASPECT CHECK");
     configure_vwii_aspect(widescreen);
@@ -611,7 +616,7 @@ pub fn initialize(widescreen: bool) -> Result<VideoSystem, VideoError> {
         return Err(VideoError::GxDrawTimeout);
     }
 
-    Ok(VideoSystem {
+    let video = VideoSystem {
         _fifo: fifo,
         draw_state: DrawState::default(),
         config,
@@ -622,7 +627,17 @@ pub fn initialize(widescreen: bool) -> Result<VideoSystem, VideoError> {
             byte_len,
         },
         efb_height: mode.efb_height,
-    })
+    };
+    // Reborn enables scanout as soon as both initial GX clears complete.
+    // Keep the CPU framebuffer selected in diagnostics until validation passes.
+    #[cfg(not(feature = "startup-diagnostics"))]
+    {
+        video.show();
+        ogc_system::report(format_args!(
+            "HBC: display enabled after initial GX clears\n"
+        ));
+    }
+    Ok(video)
 }
 
 fn configure_vwii_aspect(widescreen: bool) {

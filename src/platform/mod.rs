@@ -30,6 +30,8 @@ pub mod storage;
 pub mod theme;
 #[cfg(target_arch = "powerpc")]
 pub mod video;
+#[cfg(any(target_arch = "powerpc", test))]
+mod video_mode;
 #[cfg(target_arch = "powerpc")]
 pub mod wiiload;
 

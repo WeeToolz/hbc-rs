@@ -1215,6 +1215,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 hbc_rs::platform::diagnostics::mark("GX XFB HAS IMAGE");
                 hbc_rs::platform::diagnostics::hold();
             }
+            #[cfg(feature = "startup-diagnostics")]
             video.show();
             display_ready = true;
             init_duration_ms = Some(hbc_rs::wiiload::elapsed_ticks_to_milliseconds(
@@ -1223,7 +1224,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 ogc_lwp::sys::TICKS_PER_SECOND,
             ));
             ogc_system::report(format_args!(
-                "HBC: display enabled after first rendered frame\n"
+                "HBC: first rendered frame ready for scanout\n"
             ));
             #[cfg(feature = "startup-diagnostics")]
             hbc_rs::platform::diagnostics::complete();

@@ -68,14 +68,12 @@ or protocol with Reborn, test both behaviors.
 ## Work that needs Wii evidence
 
 - **SD startup.** Rust now follows Reborn's order for selecting the cleared
-  framebuffer and waiting for GX setup before the first copy. The rebuilt
-  DOL passed the Reborn C loader test in Dolphin. Retest it on the Wii. If
-  the screen stays black, use the startup diagnostic to identify the last
-  completed stage. See `HBC-API-VIDEO-INITIALIZE-01` and the
-  [GX startup comparison](evidence/2026-12-03-gx-startup-order/README.md).
-  The [diagnostic package](evidence/2026-12-03-gx-startup-diagnostic/README.md)
-  from the same revision passed the C loader test in Dolphin. The physical
-  failure stage remains unknown.
+  framebuffer and waiting for GX setup before the first copy. It centers
+  the 672-pixel scanout and enables output after both GX clears. The updated
+  normal and diagnostic DOLs passed the Reborn C loader test in Dolphin.
+  Retest on Wii and use the startup diagnostic to identify the last completed
+  stage if the normal build stays black. See `HBC-API-VIDEO-INITIALIZE-01`
+  and the [VI startup parity run](evidence/2026-12-03-vi-startup-parity/README.md).
 - **Storage, input, and exit.** Check physical FAT reads and app handoff,
   first usable Wii Remote input, GameCube port ownership, red SYNC discovery,
   and System Menu return. If an SD read fails, capture the size, hash, and
