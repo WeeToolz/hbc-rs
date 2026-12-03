@@ -73,6 +73,9 @@ or protocol with Reborn, test both behaviors.
   the screen stays black, use the startup diagnostic to identify the last
   completed stage. See `HBC-API-VIDEO-INITIALIZE-01` and the
   [GX startup comparison](evidence/2026-12-03-gx-startup-order/README.md).
+  The [diagnostic package](evidence/2026-12-03-gx-startup-diagnostic/README.md)
+  from the same revision passed the C loader test in Dolphin. The physical
+  failure stage remains unknown.
 - **Storage, input, and exit.** Check physical FAT reads and app handoff,
   first usable Wii Remote input, GameCube port ownership, red SYNC discovery,
   and System Menu return. If an SD read fails, capture the size, hash, and
