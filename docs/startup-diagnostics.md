@@ -1,5 +1,22 @@
 # HBC startup diagnostic DOL
 
+## SD comparison for loader arguments
+
+After you build the normal `target/hbc-rs.dol`, run
+`python3 tools/package-wii.py --no-loader-arguments`. The archive
+`target/hbc-rs-wii-no-argv.zip` contains the **HBC Rust No Args** SD app at
+`apps/hbc-rs-no-argv/boot.dol`. The packager finds the DOL entry from its
+header, checks the loader argument block, then clears the four marker bytes.
+The app requests the same IOS and AHB launch options as the normal package.
+
+Launch the two apps from the same HBC loader and compare the screens. A
+successful start only with **HBC Rust No Args** points to the loader argument
+handoff. If both stay black, the comparison does not locate the failure. The
+[startup run record](review/evidence/2026-12-02-hbc-startup-stack/README.md)
+records the expected emulator results.
+
+## CPU framebuffer diagnostic
+
 Build the diagnostic ELF with the Wii target from `libogc-rs`:
 
 ```sh

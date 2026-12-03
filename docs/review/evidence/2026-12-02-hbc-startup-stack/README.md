@@ -53,3 +53,26 @@ the app queued its first framebuffer. Both variants work in Dolphin. A
 physical comparison can now isolate the argument handoff from later startup.
 The modified DOL ran only in a private Dolphin profile. The temporary
 profile and modified DOL were removed after the run.
+
+## System initialization checkpoint
+
+The C Reborn loader started both packages again in Dolphin 2609a. The runner
+verified the live DOL entry bytes and caller stack, stopped at `sys_init`
+(`0x80111d00` in the matching ELF), and stopped again at its caller's return
+address. Both runs queued a framebuffer and displayed the Rust browser.
+
+| SD package | Loader argument block | Evidence |
+| --- | --- | --- |
+| HBC Rust | Magic set, command line at `0x8132fc00` | [Run](system-init-normal.json), [frame log](system-init-normal.log.txt), [browser](system-init-normal-app-after-load.png) |
+| HBC Rust No Args | Marker and argument block are zero | [Run](system-init-no-argv.json), [frame log](system-init-no-argv.log.txt), [browser](system-init-no-argv-app-after-load.png) |
+
+Build the comparison archive with `python3 tools/package-wii.py --no-loader-arguments`.
+The normal and comparison DOLs differ only at offsets `0x104` through `0x107`.
+For this build, use the existing runner with `--verify-app-entry`,
+`--startup-runtime-entry 0x801589a8`, `--system-init-entry 0x80111d00` and
+`--post-launch-seconds 8`. Get fresh symbol addresses from the matching ELF
+if you rebuild the DOL. The physical Wii result is pending.
+
+The comparison package was copied to the WII SD card at
+`apps/hbc-rs-no-argv/boot.dol`. A readback matched the comparison SHA-256.
+The normal Rust and C control DOLs also matched their recorded hashes.

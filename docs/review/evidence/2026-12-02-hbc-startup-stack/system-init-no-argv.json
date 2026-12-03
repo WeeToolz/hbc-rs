@@ -1,0 +1,63 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser"
+    },
+    {
+      "name": "app-details"
+    },
+    {
+      "name": "app-after-load",
+      "screenshot": "docs/review/evidence/2026-12-02-hbc-startup-stack/system-init-no-argv-app-after-load.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/wii-no-argv-sd/apps/hbc-rs-no-argv",
+      "path": "sd:/apps/hbc-rs-no-argv/boot.dol",
+      "bytes": 2615264,
+      "sha256": "bb4c9e5b3fcb8a04caf7d20ab369ef5ded80e79508d34288876cc59bc1e118b8"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-83indqgk/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-83indqgk",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "4800002400000000000000000000000000000000000000000000000000000000",
+  "startup_stack": {
+    "runtime_entry": "0x801589a8",
+    "address": "0x817ffff0",
+    "back_chain": 0
+  },
+  "system_init": {
+    "entry": "0x80111d00",
+    "return_address": "0x8010e8a4",
+    "returned": true
+  },
+  "dolphin_exit_code": 0
+}

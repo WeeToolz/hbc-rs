@@ -15,6 +15,7 @@ import time
 from dolphin_test_support import (
     Debugger,
     copy_private_tree,
+    dol_entry_offset,
     write_dolphin_config,
 )
 from dolphin_capture_config import configure_capture_profile
@@ -57,6 +58,8 @@ def main():
                         help='Check that execution reaches the selected DOL entry with its loaded bytes')
     parser.add_argument('--startup-runtime-entry', type=lambda value: int(value, 0),
                         help='Check the caller stack frame at the Rust DOL runtime entry from its ELF')
+    parser.add_argument('--system-init-entry', type=lambda value: int(value, 0),
+                        help='Check entry to and return from sys_init at the address from the matching ELF')
     parser.add_argument('--debug-port', type=int, default=55287)
     parser.add_argument('--mmu', action='store_true',
                         help='Enable Dolphin MMU emulation to match an MMU-enabled user profile')
@@ -78,6 +81,8 @@ def main():
         parser.error('--verify-app-entry requires --app-dir')
     if args.startup_runtime_entry is not None and not args.verify_app_entry:
         parser.error('--startup-runtime-entry requires --verify-app-entry')
+    if args.system_init_entry is not None and not args.verify_app_entry:
+        parser.error('--system-init-entry requires --verify-app-entry')
     if args.load_focus_left and app_dir is None:
         parser.error('--load-focus-left requires --app-dir')
     if args.xfb_pointer_address is not None and not args.verify_app_entry:
@@ -197,7 +202,7 @@ def main():
                     debug = Debugger(connection, {})
                     initial = debug.command('?')
                     parent_entry = int.from_bytes(image.read_bytes()[0xe0:0xe4], 'big')
-                    entry = int.from_bytes(payload[0xe0:0xe4], 'big')
+                    entry, entry_offset = dol_entry_offset(payload)
                     debug.breakpoint(parent_entry)
                     if f'40:{parent_entry:08x};' not in initial:
                         debug.send('c')
@@ -274,20 +279,11 @@ def main():
                     if args.verify_app_entry:
                         result['child_entry_stop'] = debug.stopped_at(entry, 180)
                         loaded = debug.memory(entry, 32)
-                        expected = None
-                        for index in range(7):
-                            offset = int.from_bytes(payload[index*4:index*4+4], 'big')
-                            address = int.from_bytes(payload[0x48+index*4:0x4c+index*4], 'big')
-                            length = int.from_bytes(payload[0x90+index*4:0x94+index*4], 'big')
-                            if address <= entry and entry + 32 <= address + length:
-                                start = offset + entry - address
-                                expected = payload[start:start+32]
-                                break
-                        if expected is None or len(expected) != 32:
-                            raise RuntimeError('App entry is outside its DOL text sections')
+                        expected = payload[entry_offset:entry_offset + 32]
                         if loaded[:8] != expected[:8] or loaded[20:] != expected[20:]:
                             raise RuntimeError('Loaded child entry does not match the selected DOL')
                         result['child_entry_verified'] = True
+                        result['loaded_entry_bytes'] = loaded.hex()
                         (args.output / 'child-entry.bin').write_bytes(loaded)
                         print('Selected DOL entry reached and bytes verified', flush=True)
                         debug.breakpoint(entry, False)
@@ -302,6 +298,21 @@ def main():
                             result['startup_stack'] = {'runtime_entry': hex(runtime_entry),
                                                        'address': hex(stack), 'back_chain': 0}
                             debug.breakpoint(runtime_entry, False)
+                        if args.system_init_entry is not None:
+                            init_entry = args.system_init_entry
+                            debug.breakpoint(init_entry)
+                            debug.send('c')
+                            debug.stopped_at(init_entry, 30)
+                            debug.breakpoint(init_entry, False)
+                            return_address = int(debug.command('p43'), 16)
+                            result['system_init'] = {'entry': hex(init_entry),
+                                                     'return_address': hex(return_address),
+                                                     'returned': False}
+                            debug.breakpoint(return_address)
+                            debug.send('c')
+                            debug.stopped_at(return_address, 30)
+                            debug.breakpoint(return_address, False)
+                            result['system_init']['returned'] = True
                         debug.send('c')
                     time.sleep(args.post_launch_seconds)
                     capture('app-after-load')

@@ -3,22 +3,35 @@
 import argparse
 import hashlib
 from pathlib import Path
-import shutil
 import xml.etree.ElementTree as ET
 import zipfile
+from dolphin_test_support import dol_entry_offset
 
 
-def package(root: Path, diagnostics: bool) -> Path:
-    name = "hbc-rs-diagnostic" if diagnostics else "hbc-rs"
+def without_loader_arguments(data: bytes) -> bytes:
+    _, entry_offset = dol_entry_offset(data)
+    marker = entry_offset + 4
+    if data[marker:marker + 28] != b"_arg" + bytes(24):
+        raise ValueError("DOL entry has no valid loader argument marker")
+    return data[:marker] + bytes(4) + data[marker + 4:]
+
+
+def package(root: Path, diagnostics: bool, no_loader_arguments: bool = False) -> Path:
+    suffix = "-diagnostic" if diagnostics else "-no-argv" if no_loader_arguments else ""
+    name = f"hbc-rs{suffix}"
     dol = root / "target" / ("hbc-rs-startup.dol" if diagnostics else "hbc-rs.dol")
     data = dol.read_bytes()
-    stage = root / "target" / ("wii-diagnostic-sd" if diagnostics else "wii-sd")
+    if no_loader_arguments:
+        data = without_loader_arguments(data)
+    stage = root / "target" / f"wii{suffix}-sd"
     app_dir = stage / "apps" / name
     app_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(dol, app_dir / "boot.dol")
+    (app_dir / "boot.dol").write_bytes(data)
     app = ET.Element("app", version="1")
     fields = {
-        "name": "HBC Rust Diagnostic" if diagnostics else "HBC Rust",
+        "name": "HBC Rust" + {
+            "-diagnostic": " Diagnostic", "-no-argv": " No Args", "": "",
+        }[suffix],
         "version": "0.1.0",
         "short_description": "Wii startup fault diagnosis" if diagnostics else "Rust port of the Homebrew Channel",
         "long_description": "Local Wii test build. This application is not a channel installer.",
@@ -30,7 +43,7 @@ def package(root: Path, diagnostics: bool) -> Path:
     ET.SubElement(app, "ahb_access")
     ET.indent(app)
     ET.ElementTree(app).write(app_dir / "meta.xml", encoding="UTF-8", xml_declaration=True)
-    archive = root / "target" / ("hbc-rs-wii-diagnostic.zip" if diagnostics else "hbc-rs-wii.zip")
+    archive = root / "target" / f"hbc-rs-wii{suffix}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
         for filename in ("boot.dol", "meta.xml"):
             output.write(app_dir / filename, f"apps/{name}/{filename}")
@@ -48,6 +61,9 @@ def package(root: Path, diagnostics: bool) -> Path:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--diagnostics", action="store_true")
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--diagnostics", action="store_true")
+    variants.add_argument("--no-loader-arguments", action="store_true",
+                          help="Package the normal DOL with only the loader argument marker cleared")
     args = parser.parse_args()
-    package(Path(__file__).resolve().parents[1], args.diagnostics)
+    package(Path(__file__).resolve().parents[1], args.diagnostics, args.no_loader_arguments)

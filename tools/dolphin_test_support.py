@@ -5,6 +5,22 @@ import socket
 import subprocess
 import sys
 import time
+from struct import unpack_from
+
+
+def dol_entry_offset(dol, length=32):
+    """Return the DOL entry address and the file offset of its text bytes."""
+    if len(dol) < 0x100:
+        raise ValueError('DOL header is incomplete')
+    entry, = unpack_from('>I', dol, 0xe0)
+    for index in range(7):
+        offset, = unpack_from('>I', dol, 4 * index)
+        address, = unpack_from('>I', dol, 0x48 + 4 * index)
+        size, = unpack_from('>I', dol, 0x90 + 4 * index)
+        if (0x100 <= offset and offset + size <= len(dol)
+                and address <= entry and entry + length <= address + size):
+            return entry, offset + entry - address
+    raise ValueError('DOL entry is outside a valid text section')
 
 
 def installed_title(profile, title):
@@ -31,18 +47,9 @@ def installed_title(profile, title):
         dol = (content / f'{cid:08x}.app').read_bytes()
         if len(dol) != size or hashlib.sha1(dol).digest() != tmd[offset + 16:offset + 36]:
             raise ValueError('Installed boot content does not match the TMD')
-        if len(dol) < 256:
-            raise ValueError('Installed boot DOL is truncated')
-        entry = int.from_bytes(dol[0xe0:0xe4], 'big')
-        for section in range(7):
-            start = int.from_bytes(dol[section * 4:section * 4 + 4], 'big')
-            address = int.from_bytes(dol[0x48 + section * 4:0x4c + section * 4], 'big')
-            length = int.from_bytes(dol[0x90 + section * 4:0x94 + section * 4], 'big')
-            if address <= entry and entry + 32 <= address + length and start + length <= len(dol):
-                first = start + entry - address
-                return {'title': title, 'entry': entry, 'entry_bytes': dol[first:first + 32].hex(),
-                        'boot_sha256': hashlib.sha256(dol).hexdigest()}
-        raise ValueError('Installed DOL entry is outside a valid text section')
+        entry, first = dol_entry_offset(dol)
+        return {'title': title, 'entry': entry, 'entry_bytes': dol[first:first + 32].hex(),
+                'boot_sha256': hashlib.sha256(dol).hexdigest()}
     raise ValueError('Installed-title boot content is absent')
 
 
