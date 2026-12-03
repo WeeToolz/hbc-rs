@@ -19,12 +19,12 @@ or protocol with Reborn, test both behaviors.
    initial C HOME capture timed out. Rust now uses the rounded HBC button
    and dialog artwork. Compare the remaining spacing and focus treatment
    in the same viewport. Verify physical Wii actions when available. See [the HOME run record](evidence/2026-12-03-hbc-home-overlay/README.md).
-2. **Add the Wii Remote sound checks to the overlay.**
-   `HBC-DEVNET-KEY-01` records that the Rust queue accepts `1`, `2`, and
-   `w` but drops them when it maps input to actions. Route them to Reborn's
-   ADPCM, PCM, and WAV checks on the Wii Remote Test page. Use one set of
-   actions for local input and HBCK keys. Check key routing in Dolphin and
-   leave actual speaker output pending for Wii testing.
+2. **Verify Wii Remote speaker output on hardware when available.**
+   The Test page routes local input and HBCK keys to the selected Wii
+   Remote. Dolphin verified ADPCM, PCM, and SD `speaker.wav` transfers
+   through HBCK, and it verified canceling an active transfer with HOME.
+   Actual speaker output and timing still need a Wii. See
+   [the speaker run record](evidence/2026-12-03-speaker-hbck/README.md).
 3. **Complete the developer protocol comparison.** Compare HBCS startup,
    transfer, and upload result fields with Reborn, and exercise HBCA expiry,
    one-time use, and upload results through the real receiver. Use a valid
@@ -59,8 +59,8 @@ or protocol with Reborn, test both behaviors.
   the Wii before they can explain the black screen.
 - **Audio.** Reborn explicitly stops audio DMA and clears its callback
   before video setup. Rust initializes DSP through the shared system
-  runtime and does not start audio playback during HBC startup. Compare
-  ownership and cleanup when adding the Wii Remote sound checks.
+  runtime and starts Wii Remote speaker playback from the Test page.
+  Check speaker output and cleanup on hardware.
 
 ## Work that needs Wii evidence
 
