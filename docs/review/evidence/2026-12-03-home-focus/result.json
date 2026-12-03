@@ -1,0 +1,20 @@
+{
+  "sha256": "64c96ed05d59c04965add1b591bffbbfa00f98a6800a5aa9f83cde81f0b855f1",
+  "dolphin_arch": "native",
+  "profile": "/Volumes/SSD/WiiDev/tmp/hbc-production-acceptance/hbc-production-acceptance-t4y1jhmn",
+  "sd_fixture": null,
+  "theme_fixture": null,
+  "cases": [
+    {
+      "case": "home-overlay-app-api",
+      "success": true,
+      "result": 0
+    },
+    {
+      "case": "video-platform-api",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "success": true
+}

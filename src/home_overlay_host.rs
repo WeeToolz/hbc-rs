@@ -216,6 +216,7 @@ mod tests {
             .frame(&mut host, &frame_with(&[Input::Home], &[Input::Home]))
             .unwrap();
         session.frame(&mut host, &frame_with(&[], &[])).unwrap();
+        session.frame(&mut host, &frame_with(&[Input::Right], &[])).unwrap();
         host.events.clear();
         session
             .frame(&mut host, &frame_with(&[Input::Confirm], &[]))
@@ -232,6 +233,7 @@ mod tests {
             .frame(&mut host, &frame_with(&[Input::Home], &[Input::Home]))
             .unwrap();
         session.frame(&mut host, &frame_with(&[], &[])).unwrap();
+        session.frame(&mut host, &frame_with(&[Input::Right], &[])).unwrap();
         host.fail_action = true;
         let error = session
             .frame(&mut host, &frame_with(&[Input::Confirm], &[]))

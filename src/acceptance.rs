@@ -2206,7 +2206,7 @@ fn video_platform_api() -> i32 {
     }
     for (name, x, y, expected) in [
         ("HOME panel", 20usize, 410usize, [16, 22, 35, 255]),
-        ("HOME selection", 440usize, 449usize, [92, 153, 218, 255]),
+        ("HOME selection", 310usize, 449usize, [92, 153, 218, 255]),
     ] {
         let offset = (y * captured.width as usize + x) * 4;
         if captured.pixels.get(offset..offset + 4) != Some(&expected[..]) {
@@ -4035,7 +4035,7 @@ fn home_overlay_app_api() -> i32 {
     if overlay.is_open()
         || overlay.page() != Page::Strip
         || overlay.count() != 5
-        || overlay.selected() != 3
+        || overlay.selected() != 2
         || overlay.pending_confirmation().is_some()
         || overlay.capabilities() != Capabilities::default()
         || overlay.item_label(3) != "Shot"
@@ -4075,7 +4075,7 @@ fn home_overlay_app_api() -> i32 {
         || overlay.open_programmatically().is_err()
         || !overlay.is_open()
         || overlay.open_programmatically() != Err(OverlayError::AlreadyOpen)
-        || overlay.selected() != 3
+        || overlay.selected() != 2
         || overlay.item_label(1) != "Quick Save"
         || !overlay.item_enabled(1)
     {
@@ -4108,6 +4108,8 @@ fn home_overlay_app_api() -> i32 {
         ..InputFrame::default()
     });
     if action != Ok(FrameAction::None)
+        || overlay.selected() != 3
+        || overlay.tick(Some(Key::Right), false) != Ok(FrameAction::None)
         || overlay.selected() != 4
         || overlay.tick(Some(Key::Confirm), false) != Ok(FrameAction::None)
         || overlay.page() != Page::WiiMote
@@ -4124,6 +4126,9 @@ fn home_overlay_app_api() -> i32 {
     }
     if overlay.tick(Some(Key::Back), false) != Ok(FrameAction::None)
         || overlay.page() != Page::Strip
+        || overlay.selected() != 4
+        || overlay.tick(Some(Key::Left), false) != Ok(FrameAction::None)
+        || overlay.tick(Some(Key::Left), false) != Ok(FrameAction::None)
         || overlay.tick(Some(Key::Confirm), false) != Ok(FrameAction::None)
         || overlay.page() != Page::Exit
         || overlay.count() != 4

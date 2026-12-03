@@ -106,7 +106,7 @@ impl Default for AppHomeOverlay {
         Self {
             control: OverlayControl::default(),
             page: Page::Strip,
-            selected: 3,
+            selected: 2,
             wait_home_release: false,
             confirm: None,
             capabilities: Capabilities::default(),
@@ -160,7 +160,7 @@ impl AppHomeOverlay {
     fn open(&mut self, require_release: bool) -> Result<(), OverlayError> {
         self.control.open()?;
         self.page = Page::Strip;
-        self.selected = 3;
+        self.selected = 2;
         self.confirm = None;
         self.wait_home_release = require_release;
         self.reselect_enabled();
@@ -297,8 +297,13 @@ impl AppHomeOverlay {
                 if self.page == Page::Strip {
                     self.control.close()?;
                 } else {
+                    self.selected = match self.page {
+                        Page::Dev => 0,
+                        Page::Exit => 2,
+                        Page::WiiMote => 4,
+                        Page::Strip => unreachable!(),
+                    };
                     self.page = Page::Strip;
-                    self.selected = 2;
                 }
             }
             Some(Key::Up | Key::Left) => self.navigate(-1),
@@ -560,16 +565,39 @@ mod tests {
         assert_eq!(ui.item_label(2), "Exit");
         assert_eq!(ui.item_label(3), "Shot");
         assert_eq!(ui.item_label(4), "WiiMote");
+        ui.tick(Some(Key::Right), false).unwrap();
         assert_eq!(
             ui.tick(Some(Key::Confirm), false),
             Ok(FrameAction::Perform(Request::Screenshot))
         );
     }
     #[test]
+    fn overlay_focus_starts_on_exit_and_returns_to_the_opened_menu() {
+        for (direction, page, strip_index) in [
+            (Some(Key::Left), Page::Dev, 0),
+            (None, Page::Exit, 2),
+            (Some(Key::Right), Page::WiiMote, 4),
+        ] {
+            let mut ui = AppHomeOverlay::default();
+            open(&mut ui);
+            assert_eq!(ui.selected(), 2);
+            if let Some(key) = direction {
+                ui.tick(Some(key), false).unwrap();
+                if page == Page::WiiMote {
+                    ui.tick(Some(key), false).unwrap();
+                }
+            }
+            ui.tick(Some(Key::Confirm), false).unwrap();
+            assert_eq!(ui.page(), page);
+            ui.tick(Some(Key::Back), false).unwrap();
+            assert_eq!(ui.page(), Page::Strip);
+            assert_eq!(ui.selected(), strip_index);
+        }
+    }
+    #[test]
     fn page_navigation_and_confirmation_keep_actions_safe() {
         let mut ui = AppHomeOverlay::default();
         open(&mut ui);
-        ui.tick(Some(Key::Left), false).unwrap(); // Exit
         ui.tick(Some(Key::Confirm), false).unwrap();
         assert_eq!(ui.page(), Page::Exit);
         assert_eq!(ui.item_label(0), "The Homebrew Channel");
@@ -588,7 +616,6 @@ mod tests {
     fn unavailable_dev_and_remote_items_do_nothing() {
         let mut ui = AppHomeOverlay::default();
         open(&mut ui);
-        ui.tick(Some(Key::Left), false).unwrap();
         ui.tick(Some(Key::Left), false).unwrap(); // DEV
         ui.tick(Some(Key::Confirm), false).unwrap();
         assert_eq!(ui.page(), Page::Dev);
@@ -625,6 +652,7 @@ mod tests {
         let mut ui = AppHomeOverlay::default();
         open(&mut ui);
         ui.tick(Some(Key::Right), false).unwrap(); // WiiMote
+        ui.tick(Some(Key::Right), false).unwrap();
         ui.tick(Some(Key::Confirm), false).unwrap();
         assert_eq!(ui.page(), Page::WiiMote);
         assert_eq!(ui.item_label(0), "Find remotes");
@@ -651,7 +679,6 @@ mod tests {
             ..Capabilities::default()
         });
         open(&mut ui);
-        ui.tick(Some(Key::Left), false).unwrap(); // Exit
         ui.tick(Some(Key::Left), false).unwrap(); // DEV
         ui.tick(Some(Key::Confirm), false).unwrap();
         assert_eq!(ui.page(), Page::Dev);
