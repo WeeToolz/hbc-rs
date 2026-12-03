@@ -1,0 +1,120 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-speaker-hbck.dol",
+  "sha256": "acbee73f6ff8b5802d55f893dbc080a6cea576b17ab71992ffa0c0580ab3076d",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "verified over HBCK by completed transfers, active stream cancellation, and HOME close",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-hbck/browser-before-home.png"
+    },
+    {
+      "name": "speaker-test-open",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-hbck/speaker-test-open.png"
+    },
+    {
+      "name": "speaker-test-complete",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-hbck/speaker-test-complete.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-hbck/browser-after-home.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ],
+    "speaker_wav_sha256": "cba571d7420f7322cc64a3915133734a4f2be63f300ac0d62919d0508089dc3c"
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-zg9qif_n",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-speaker-hbck.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False"
+  ],
+  "load_focus_left": false,
+  "speaker_input": "HBCK",
+  "speaker_submissions": [
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "adpcm",
+      "submitted": "1"
+    },
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "pcm",
+      "submitted": "1"
+    },
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "wav",
+      "submitted": "1"
+    }
+  ],
+  "speaker_transfers": [
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "adpcm"
+    },
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "pcm"
+    },
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "wav"
+    }
+  ],
+  "speaker_cancellation": {
+    "name": "speaker_cancel",
+    "channel": "0",
+    "pending_before": "1",
+    "pending_after": "0",
+    "sent": "1800",
+    "length": "12000"
+  },
+  "home_close": {
+    "name": "home_overlay",
+    "open": "0"
+  },
+  "dolphin_exit_code": 0,
+  "dolphin_version": "2609a"
+}

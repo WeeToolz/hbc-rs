@@ -2203,9 +2203,10 @@ fn run_home_overlay(
                     overlay.tick_input_frame(&frame)
                 }
                 .map_err(|error| format!("HOME input failed: {error:?}."))?;
-                if speaker
-                    .as_ref()
-                    .is_some_and(|stream| overlay.speaker_channel() != Some(stream.channel()))
+                if overlay.is_open()
+                    && speaker
+                        .as_ref()
+                        .is_some_and(|stream| overlay.speaker_channel() != Some(stream.channel()))
                 {
                     speaker = None;
                 }
@@ -2341,7 +2342,17 @@ fn run_home_overlay(
         }
         Ok(action)
     })();
-    drop(speaker);
+    if let Some(stream) = speaker {
+        let channel = stream.channel();
+        let pending_before = u8::from(stream.pending());
+        let sent = stream.bytes_sent();
+        let length = stream.byte_len();
+        drop(stream);
+        let pending_after = u8::from(wpad_sys::speaker_stream_pending(i32::from(channel)));
+        ogc_system::report(format_args!(
+            "HBC_UI_EVENT v=1 name=speaker_cancel channel={channel} pending_before={pending_before} pending_after={pending_after} sent={sent} length={length}\n"
+        ));
+    }
     let result = hbc_rs::home_overlay_host::finish_overlay(result, || {
         video
             .restore_display(&snapshot)

@@ -48,7 +48,15 @@ impl Playback {
     }
 
     pub fn finished_sending(&self) -> bool {
-        wpad_sys::speaker_stream_bytes_sent(i32::from(self.channel)) as usize == self.bytes.len()
+        self.bytes_sent() == self.byte_len()
+    }
+
+    pub fn bytes_sent(&self) -> usize {
+        wpad_sys::speaker_stream_bytes_sent(i32::from(self.channel)) as usize
+    }
+
+    pub fn byte_len(&self) -> usize {
+        self.bytes.len()
     }
 
     pub fn pending(&self) -> bool {

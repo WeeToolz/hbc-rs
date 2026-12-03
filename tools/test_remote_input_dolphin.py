@@ -36,6 +36,12 @@ def exchange(host, packet):
         return bytes(reply)
 
 
+def send_reborn_keys(host, payload):
+    packet = (b"HBCK" + len(payload).to_bytes(2, "big")).ljust(16, b"\0") + payload
+    if exchange(host, packet) != bytes(8):
+        raise RuntimeError("HBCK key reply failed")
+
+
 def reborn_status(host):
     with socket.create_connection((host, 4299), timeout=5) as connection:
         connection.settimeout(5)
@@ -665,11 +671,6 @@ def main():
                     raise RuntimeError(f"unexpected HBCK error reply: {reply!r}")
             print("Interrupted HBCK body rejected without delaying the listener", flush=True)
         if args.reborn_key_transitions:
-            def send_keys(payload):
-                packet = (b"HBCK" + len(payload).to_bytes(2, "big")).ljust(16, b"\0") + payload
-                if exchange(args.host, packet) != bytes(8):
-                    raise RuntimeError("HBCK key reply failed")
-
             def await_transition(before, after):
                 marker = f"name=screen_change from={before} to={after}"
                 deadline = time.monotonic() + 10
@@ -681,9 +682,9 @@ def main():
                     time.sleep(.1)
                 raise RuntimeError(f"missing HBCK transition {before} -> {after}")
 
-            send_keys(b"dh")
+            send_reborn_keys(args.host, b"dh")
             await_transition("Browser", "MainMenu")
-            send_keys(b"da")
+            send_reborn_keys(args.host, b"da")
             await_transition("MainMenu", "About")
             print("HBCK keys reached the application: Browser -> MainMenu -> About", flush=True)
             # Return to the browser for the existing HBCI checks.

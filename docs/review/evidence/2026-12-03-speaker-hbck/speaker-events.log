@@ -1,0 +1,10 @@
+00:54:708 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=home_overlay open=1
+00:57:954 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=speaker_test channel=0 mode=adpcm submitted=1
+00:59:535 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=speaker_stream complete=1
+00:59:639 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=speaker_test channel=0 mode=pcm submitted=1
+01:01:219 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=speaker_stream complete=1
+01:01:346 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=speaker_test channel=0 mode=wav submitted=1
+01:05:456 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=speaker_stream complete=1
+01:06:483 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=speaker_test channel=0 mode=wav submitted=1
+01:07:191 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=speaker_cancel channel=0 pending_before=1 pending_after=0 sent=1800 length=12000
+01:07:224 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=home_overlay open=0

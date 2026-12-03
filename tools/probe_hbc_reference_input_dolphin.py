@@ -25,6 +25,8 @@ from test_hbc_ui_dolphin import (
     RemotePipe, configure_profile, make_sd_fixture, set_initial_sort, wait_for_events,
 )
 
+from test_remote_input_dolphin import send_reborn_keys
+
 
 def sha256_file(path):
     digest = hashlib.sha256()
@@ -57,6 +59,8 @@ def main():
                         help='Capture HOME and, with --controller-dashboard, check nested sync hotkeys')
     parser.add_argument('--speaker-test', action='store_true',
                         help='Verify HBC Rust speaker Test submissions with a private SD WAV')
+    parser.add_argument('--speaker-hbck-host',
+                        help='Send speaker test keys over HBCK to this Mac address')
     parser.add_argument('--wii-4-3', action='store_true',
                         help='Set the Wii display to 4:3 in the private profile')
     parser.add_argument('--verify-app-entry', action='store_true',
@@ -77,6 +81,15 @@ def main():
     args = parser.parse_args()
     if args.speaker_test and (not args.home_overlay or args.controller_dashboard or args.app_dir):
         parser.error('--speaker-test requires --home-overlay without another probe mode')
+    if args.speaker_hbck_host:
+        if not args.speaker_test:
+            parser.error('--speaker-hbck-host requires --speaker-test')
+        addresses = subprocess.check_output(['/sbin/ifconfig'], text=True)
+        if f'inet {args.speaker_hbck_host} ' not in addresses:
+            parser.error('--speaker-hbck-host must be an address on this Mac')
+        with socket.socket() as port_check:
+            port_check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            port_check.bind((args.speaker_hbck_host, 4299))
     if not 5 <= args.post_launch_seconds <= 180:
         parser.error('--post-launch-seconds must be from 5 to 180')
     image = args.image.resolve(strict=True)
@@ -148,7 +161,7 @@ def main():
                     wav = profile / 'Load/WiiSDSync/speaker.wav'
                     with wave.open(str(wav), 'wb') as audio:
                         audio.setparams((1, 1, 6000, 0, 'NONE', 'not compressed'))
-                        audio.writeframes(bytes([64, 128, 192, 128]) * 1500)
+                        audio.writeframes(bytes([64, 128, 192, 128]) * (6000 if args.speaker_hbck_host else 1500))
                     result['fixture']['speaker_wav_sha256'] = sha256_file(wav)
             else:
                 copy_private_tree(app_dir, profile / 'Load/WiiSDSync/apps' / app_dir.name)
@@ -254,12 +267,17 @@ def main():
                         remote.button(key)
                     capture('speaker-test-open')
                     after_count = 0
-                    for mode, buttons in (
-                        ('adpcm', ('1',)), ('pcm', ('2',)),
-                        ('wav', ('D_DOWN', 'D_DOWN', 'A')),
+                    host = args.speaker_hbck_host
+                    result['speaker_input'] = 'HBCK' if host else 'Wii Remote'
+                    for mode, key, buttons in (
+                        ('adpcm', b'1', ('1',)), ('pcm', b'2', ('2',)),
+                        ('wav', b'w', ('D_DOWN', 'D_DOWN', 'A')),
                     ):
-                        for button in buttons:
-                            remote.button(button)
+                        if host:
+                            send_reborn_keys(host, key)
+                        else:
+                            for button in buttons:
+                                remote.button(button)
                         event, events = wait_for_events(
                             log, lambda event: event['name'] == 'speaker_test'
                             and event.get('mode') == mode
@@ -278,9 +296,32 @@ def main():
                             raise RuntimeError(f'{mode} Bluetooth transfer was incomplete')
                         after_count = len(events)
                     capture('speaker-test-complete')
-                    remote.button('START')
-                    wait_for_events(log, lambda event: event['name'] == 'home_overlay'
-                                    and event.get('open') == '0', 10, 'HOME close')
+                    if host:
+                        send_reborn_keys(host, b'w')
+                        event, events = wait_for_events(
+                            log, lambda event: event['name'] == 'speaker_test'
+                            and event.get('mode') == 'wav' and event.get('channel') == '0',
+                            10, 'second HBCK WAV submission', after_count=after_count,
+                        )
+                        after_count = events.index(event, after_count) + 1
+                        time.sleep(.5)
+                        send_reborn_keys(host, b'h')
+                        stop, events = wait_for_events(
+                            log, lambda event: event['name'] == 'speaker_cancel',
+                            10, 'speaker cancellation on HOME close', after_count=after_count,
+                        )
+                        if (stop.get('channel') != '0' or stop.get('pending_before') != '1'
+                                or stop.get('pending_after') != '0'
+                                or not 0 < int(stop['sent']) < int(stop['length'])):
+                            raise RuntimeError(f'HOME did not cancel audio in flight: {stop}')
+                        result['speaker_cancellation'] = stop
+                        after_count = events.index(stop, after_count) + 1
+                    else:
+                        remote.button('START')
+                    closed, _ = wait_for_events(log, lambda event: event['name'] == 'home_overlay'
+                                                and event.get('open') == '0', 10, 'HOME close',
+                                                after_count=after_count)
+                    result['home_close'] = closed
                     capture('browser-after-home')
                     result['capture_complete'] = True
                     return
