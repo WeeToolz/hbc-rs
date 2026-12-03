@@ -1,0 +1,28 @@
+{
+  "dol_sha256": "6297039945b1c1bdd145966a963878b9970e6d56ad10020f7bcf6b5762932245",
+  "success": false,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_key_transitions": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "wiiload_no_args_result": {
+    "upload": {
+      "seq": 1,
+      "result": "error",
+      "error": "not_wii_app",
+      "text": "Could not prepare the received application. Loader error: InvalidFormat(?invalid launch argumen",
+      "ago_ms": 7
+    },
+    "child_started": false,
+    "payload_sha256": "6297039945b1c1bdd145966a963878b9970e6d56ad10020f7bcf6b5762932245"
+  },
+  "error": "uploaded DOL did not start: {'upload': {'seq': 1, 'result': 'error', 'error': 'not_wii_app', 'text': 'Could not prepare the received application. Loader error: InvalidFormat(?invalid launch argumen', 'ago_ms': 7}, 'child_started': False, 'payload_sha256': '6297039945b1c1bdd145966a963878b9970e6d56ad10020f7bcf6b5762932245'}"
+}

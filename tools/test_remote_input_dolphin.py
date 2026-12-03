@@ -146,6 +146,31 @@ def check_bad_upload(host, seq):
     return wait_upload_result(host, seq, "error", "bad_zip", "This is not a usable ZIP file")["upload"]
 
 
+def check_wiiload_no_args(host, dol, log):
+    if reborn_status(host)["upload"] is not None:
+        raise RuntimeError("expected no completed upload at startup")
+    image = dol.read_bytes()
+    startup_marker = "HBC: initializing video"
+    previous_starts = log.read_text(errors="replace").count(startup_marker)
+    send_wiiload(host, image)
+    completion = None
+    child_started = False
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        child_started = log.read_text(errors="replace").count(startup_marker) > previous_starts
+        if child_started or (completion and completion["result"] == "error"):
+            break
+        if completion is None:
+            try:
+                completion = reborn_status(host)["upload"]
+            except (OSError, RuntimeError):
+                # The parent listener closes as the child takes control.
+                pass
+        time.sleep(.01)
+    return {"upload": completion, "child_started": child_started,
+            "payload_sha256": hashlib.sha256(image).hexdigest()}
+
+
 def reborn_hardware(host, mask):
     with socket.create_connection((host, 4299), timeout=30) as connection:
         connection.settimeout(30)
@@ -507,6 +532,8 @@ def main():
     parser.add_argument("--wiiload-eof", action="store_true", help="check interrupted Wiiload reads")
     parser.add_argument("--wiiload-receive-results", action="store_true",
                         help="check HBCS results for receive and decompression errors")
+    parser.add_argument("--wiiload-no-args", action="store_true",
+                        help="check that an HBC Rust DOL launches with no upload arguments")
     parser.add_argument("--wiiload-theme", action="store_true", help="check received theme application")
     parser.add_argument("--reborn-theme-control", action="store_true", help="check Reborn C theme upload status")
     parser.add_argument("--reborn-transfer-style", action="store_true", help="check HBCT style replies and HBCS state")
@@ -516,7 +543,7 @@ def main():
     parser.add_argument("--reborn-lastlog-empty", action="store_true", help="check HBCS and HBCL when no retained log exists")
     parser.add_argument("--reborn-crash-empty", action="store_true", help="check HBCS and HBCC clear when no crash exists")
     parser.add_argument("--reborn-netlog-app", action="store_true", help="check HBCN memory handoff to a log probe app and back")
-    parser.add_argument("--app-dol", type=Path, help="small probe DOL used by --reborn-netlog-app")
+    parser.add_argument("--app-dol", type=Path, help="small DOL for a Wiiload launch check")
     parser.add_argument("--reborn-file", action="store_true", help="check HBCF operations against an isolated SD image")
     parser.add_argument("--nand", type=Path, required=True, help="Source NAND; only a private copy is used")
     parser.add_argument("--sd-image", type=Path, help="Clone an existing private SD image into the test profile")
@@ -529,6 +556,8 @@ def main():
         parser.error("--reborn-file requires --sd-image")
     if args.reborn_netlog_app and not args.app_dol:
         parser.error("--reborn-netlog-app requires --app-dol")
+    if args.wiiload_no_args and not args.app_dol:
+        parser.error("--wiiload-no-args requires an HBC Rust DOL with --app-dol")
     addresses = subprocess.check_output(["/sbin/ifconfig"], text=True)
     if f"inet {args.host} " not in addresses:
         parser.error("--host must be an address assigned to this Mac")
@@ -577,14 +606,15 @@ def main():
                     "-C","Dolphin.Analytics.Enabled=False",
                     "-C",f"Dolphin.Core.WiiSDCard={'True' if args.sd_image else 'False'}",
                     *(["-C", "Dolphin.Core.CPUThread=False"]
-                      if args.reborn_theme_control or args.wiiload_theme or args.wiiload_receive_results else [])],
+                      if args.reborn_theme_control or args.wiiload_theme or args.wiiload_receive_results
+                      or args.wiiload_no_args else [])],
                     stdout=output_log, stderr=subprocess.STDOUT)
     try:
         deadline = time.monotonic() + args.startup_timeout
         while time.monotonic()<deadline:
             if process.poll() is not None:
                 raise RuntimeError("Dolphin exited before the HBC listener became ready")
-            if args.wiiload_receive_results or args.reborn_theme_control or args.reborn_transfer_style or args.reborn_file or args.reborn_screen or args.reborn_hardware_info or args.reborn_netlog or args.reborn_lastlog_empty or args.reborn_crash_empty or args.reborn_netlog_app:
+            if args.wiiload_no_args or args.wiiload_receive_results or args.reborn_theme_control or args.reborn_transfer_style or args.reborn_file or args.reborn_screen or args.reborn_hardware_info or args.reborn_netlog or args.reborn_lastlog_empty or args.reborn_crash_empty or args.reborn_netlog_app:
                 try:
                     with socket.create_connection((args.host, 4299), timeout=.5) as probe:
                         probe.sendall(b"HBCS".ljust(16, b"\0"))
@@ -601,6 +631,13 @@ def main():
             if "panic" in text.lower(): raise RuntimeError("guest panic during startup")
             time.sleep(.25)
         else: raise RuntimeError("guest listener did not become ready")
+        if args.wiiload_no_args:
+            launch = check_wiiload_no_args(args.host, args.app_dol, log)
+            result["wiiload_no_args_result"] = launch
+            if not launch["child_started"]:
+                raise RuntimeError(f"uploaded DOL did not start: {launch!r}")
+            result["success"] = True
+            raise ReferenceComplete
         if args.wiiload_receive_results:
             result["wiiload_receive_results"] = check_wiiload_receive_results(args.host)
             result["cases"] = [{"case": "wiiload-receive-results", "success": True, "result": 0}]

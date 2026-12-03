@@ -30,8 +30,10 @@ or protocol with Reborn, test both behaviors.
    reports the sequence, result, error, text, and age for completed
    uploads. [Matched Dolphin runs](evidence/2026-12-03-wiiload-results/README.md)
    cover themes, decline, install with HBCA Yes, and bad ZIPs. Compare
-   executable handoff and HBCA expiry and one-time use through the
-   receiver. The [receive failure comparison](evidence/2026-12-03-wiiload-receive-results/README.md)
+   successful executable handoff reporting and HBCA expiry and one-time use
+   through the receiver. The [zero-argument launch comparison](evidence/2026-12-03-wiiload-no-args/README.md)
+   verifies that C and revised Rust both start the child when the upload has
+   no arguments. The [receive failure comparison](evidence/2026-12-03-wiiload-receive-results/README.md)
    covers an interrupted body and invalid zlib data after a valid header.
    The [argument read comparison](evidence/2026-12-03-wiiload-argument-order/README.md)
    covers a partial argument read after a complete zlib stream.

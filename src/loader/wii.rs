@@ -241,7 +241,7 @@ pub fn stage_launch(
     if arguments.len() > MAX_LAUNCH_ARGUMENT_BYTES {
         return Err(ParseError::InvalidFormat("launch arguments exceed limit"));
     }
-    if arguments.last() != Some(&0) {
+    if !arguments.is_empty() && arguments.last() != Some(&0) {
         return Err(ParseError::InvalidFormat(
             "invalid launch argument terminator",
         ));
@@ -258,7 +258,7 @@ pub fn stage_launch(
     let bytes_slice = bytes.as_slice();
     super::validate_load_plan(bytes_slice, plan, &allowed_memory)?;
     if !mem2_range(bytes_slice.as_ptr() as usize, bytes_slice.len())
-        || !mem2_range(arguments.as_ptr() as usize, arguments.len())
+        || (!arguments.is_empty() && !mem2_range(arguments.as_ptr() as usize, arguments.len()))
     {
         return Err(ParseError::InvalidFormat(
             "launch source is outside the reserved MEM2 heap",
@@ -273,8 +273,6 @@ pub fn stage_launch(
             && entry_record_end <= segment.address.saturating_add(segment.file_size))
         .then(|| segment.file_range.start + (entry - segment.address) as usize)
     });
-    let entry_record_is_loaded = entry_record_source.is_some();
-
     // HBC patches one known crt0 branch byte when this exact instruction is
     // present. Do not change arbitrary entry code.
     let crt0_offset = entry.checked_add(0x20).ok_or(ParseError::AddressOverflow)?;
@@ -288,14 +286,15 @@ pub fn stage_launch(
         .and_then(|offset| bytes_slice.get(offset))
         .is_some_and(|byte| *byte == 0x41);
 
-    let argv_record_is_loaded = entry_record_source.is_some_and(|offset| {
-        bytes_slice
-            .get(offset + 4..offset + 8)
-            .is_some_and(|magic| magic == ARGV_MAGIC.to_be_bytes())
-    });
-    if entry_record_is_loaded
+    // The loader leaves the child's argument record alone for an empty block.
+    let patch_argv = !arguments.is_empty()
         && entry & 3 == 0
-        && argv_record_is_loaded
+        && entry_record_source.is_some_and(|offset| {
+            bytes_slice
+                .get(offset + 4..offset + 8)
+                .is_some_and(|magic| magic == ARGV_MAGIC.to_be_bytes())
+        });
+    if patch_argv
         && (LAUNCH_ARGUMENT_ADDRESS < allowed_memory.end
             || arguments.len() > (RUNTIME_CLEAR_START - LAUNCH_ARGUMENT_ADDRESS) as usize)
     {
@@ -352,11 +351,7 @@ pub fn stage_launch(
         entry,
         operations: operations_ptr,
         crt0_patch: if patch_crt0 { crt0_offset } else { 0 },
-        argv_entry: if argv_record_is_loaded && entry & 3 == 0 {
-            entry
-        } else {
-            0
-        },
+        argv_entry: if patch_argv { entry } else { 0 },
         argv_source: arguments.as_ptr(),
         argv_len: u32::try_from(arguments.len()).map_err(|_| ParseError::OutOfBounds)?,
     });
