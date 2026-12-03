@@ -67,12 +67,12 @@ or protocol with Reborn, test both behaviors.
 
 ## Work that needs Wii evidence
 
-- **SD startup.** The Dec 3 Rust DOL still shows a black screen on the Wii.
-  The exact SD DOL reaches Rust main and draws the browser when C Reborn loads
-  it in Dolphin. Capture the last startup stage on the Wii. If it reaches GX,
-  check setup completion before the first display copy, as Reborn does.
-  The previous Wii diagnostic timed out on the first GX clear. See
-  `HBC-BOOT-STACK-01` and the [current startup comparison](evidence/2026-12-03-sd-black-screen/README.md).
+- **SD startup.** Rust now follows Reborn's order for selecting the cleared
+  framebuffer and waiting for GX setup before the first copy. The rebuilt
+  DOL passed the Reborn C loader test in Dolphin. Retest it on the Wii. If
+  the screen stays black, use the startup diagnostic to identify the last
+  completed stage. See `HBC-API-VIDEO-INITIALIZE-01` and the
+  [GX startup comparison](evidence/2026-12-03-gx-startup-order/README.md).
 - **Storage, input, and exit.** Check physical FAT reads and app handoff,
   first usable Wii Remote input, GameCube port ownership, red SYNC discovery,
   and System Menu return. If an SD read fails, capture the size, hash, and

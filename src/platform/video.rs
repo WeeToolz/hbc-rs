@@ -538,6 +538,17 @@ pub fn initialize(widescreen: bool) -> Result<VideoSystem, VideoError> {
     #[cfg(feature = "startup-diagnostics")]
     super::diagnostics::mark_fp_state("FP AFTER XFB CLEAR ON", "FP AFTER XFB CLEAR OFF");
 
+    // Reborn selects the cleared XFB and lets VI settle before it starts GX.
+    // Diagnostics keep their CPU framebuffer selected to show startup failures.
+    #[cfg(not(feature = "startup-diagnostics"))]
+    unsafe {
+        ogc_video::set_next_framebuffer(framebuffer);
+    }
+    ogc_video::flush();
+    for _ in 0..4 {
+        ogc_video::wait_vsync();
+    }
+
     // GX uses the low arena2 boundary for its FIFO. The HBC allocator reserves
     // its heap first, so this FIFO cannot overlap Rust allocations.
     #[cfg(feature = "startup-diagnostics")]
@@ -576,58 +587,28 @@ pub fn initialize(widescreen: bool) -> Result<VideoSystem, VideoError> {
     let initial_clear = ogc_gx::GxColor::default();
 
     #[cfg(feature = "startup-diagnostics")]
+    super::diagnostics::mark_fp_state("GX FP ENABLED", "GX FP DISABLED");
     let display_initialized = unsafe {
-        super::diagnostics::mark("GX FRAME CONFIG START");
-        super::diagnostics::mark_fp_state("GX FP ENABLED", "GX FP DISABLED");
-        ogc_gx::configure_frame_with_progress(config, |stage| {
+        ogc_gx::initialize_display_with_progress(config, initial_clear, |stage| {
+            #[cfg(feature = "startup-diagnostics")]
             super::diagnostics::mark(stage);
-        });
-
-        ogc_gx::set_copy_clear(initial_clear, 0x00ff_ffff);
-        super::diagnostics::mark("GX CLEAR STATE DONE");
-
-        ogc_gx::copy_display(config, true);
-        super::diagnostics::mark("GX FIRST CLEAR QUEUED");
-        let first_clear_done = ogc_gx::finish_frame_and_wait();
-        super::diagnostics::mark(if first_clear_done {
-            "GX FIRST CLEAR DONE"
-        } else {
-            "GX FIRST CLEAR TIMEOUT"
-        });
-
-        if first_clear_done {
-            ogc_gx::copy_display(config, true);
-            super::diagnostics::mark("GX SECOND CLEAR QUEUED");
-            let second_clear_done = ogc_gx::finish_frame_and_wait();
-            super::diagnostics::mark(if second_clear_done {
-                "GX SECOND CLEAR DONE"
-            } else {
-                "GX SECOND CLEAR TIMEOUT"
-            });
-            second_clear_done
-        } else {
-            false
-        }
+            if matches!(
+                stage,
+                "GX SETUP DONE"
+                    | "GX SETUP TIMEOUT"
+                    | "GX FIRST CLEAR QUEUED"
+                    | "GX FIRST CLEAR DONE"
+                    | "GX FIRST CLEAR TIMEOUT"
+                    | "GX SECOND CLEAR QUEUED"
+                    | "GX SECOND CLEAR DONE"
+                    | "GX SECOND CLEAR TIMEOUT"
+            ) {
+                ogc_system::report(format_args!("HBC: {stage}\n"));
+            }
+        })
     };
-
-    #[cfg(not(feature = "startup-diagnostics"))]
-    let display_initialized = unsafe { ogc_gx::initialize_display(config, initial_clear) };
-
     if !display_initialized {
         return Err(VideoError::GxDrawTimeout);
-    }
-
-    #[cfg(not(feature = "startup-diagnostics"))]
-    unsafe {
-        ogc_video::set_next_framebuffer(framebuffer);
-    }
-    // The initial EFB/XFB clear is not the displayed scene. Continue to the
-    // first rendered-frame probe, which checks GX output after drawing a known
-    // white square. A low-luma clear alone does not prove that scene rendering
-    // failed.
-    ogc_video::flush();
-    for _ in 0..4 {
-        ogc_video::wait_vsync();
     }
 
     Ok(VideoSystem {

@@ -1,0 +1,82 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "Screenshot shows the Rust browser after SD launch from Reborn C",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-03-gx-startup-order/dolphin-20261203-103255-660553730995083.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-03-gx-startup-order/dolphin-20261203-103258-660556334861708.png"
+    },
+    {
+      "name": "app-after-load",
+      "screenshot": "docs/review/evidence/2026-12-03-gx-startup-order/browser-after-load.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/tmp/hbc-gx-startup.yj6vgp/hbc-rs",
+      "path": "sd:/apps/hbc-rs/boot.dol",
+      "bytes": 2660896,
+      "sha256": "1fdd2678a109377f2ab1d549d80d66368a6af18cee5ff8a7f1cacdabf5ebcc8b"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-lsu9eka1/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-lsu9eka1",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc000000001a000000000000000000000000",
+  "startup_stack": {
+    "runtime_entry": "0x80160ee4",
+    "address": "0x817ffff0",
+    "back_chain": 0
+  },
+  "startup_main": {
+    "entry": "0x800073dc",
+    "argc": 1,
+    "argv": "0x805eb9fc",
+    "descriptor": "5f617267805eb9e00000001a00000001805eb9fc805eba04"
+  },
+  "system_init": {
+    "entry": "0x80118520",
+    "return_address": "0x801150d4",
+    "returned": true
+  },
+  "dolphin_exit_code": 0,
+  "gx_stages_verified": [
+    "GX SETUP DONE",
+    "GX FIRST CLEAR QUEUED",
+    "GX FIRST CLEAR DONE",
+    "GX SECOND CLEAR QUEUED",
+    "GX SECOND CLEAR DONE",
+    "first framebuffer queued for scanout",
+    "display enabled after first rendered frame"
+  ]
+}
