@@ -2203,7 +2203,8 @@ fn run_home_overlay(
     let mut action = Action::None;
     let mut find_requested = false;
     let mut speaker = None::<hbc_rs::platform::remote_speaker::Playback>;
-    let mut previous_pointer = None;
+    let strip_entered_at = ogc_lwp::sys::now_ticks();
+    let mut panel_entered_at = strip_entered_at;
     ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=1\n"));
     let result = (|| {
         while overlay.is_open() {
@@ -2216,6 +2217,17 @@ fn run_home_overlay(
             let (mut frame, snapshot) = input::scan_with_snapshot()
                 .map_err(|error| format!("HOME controller scan failed: {error:?}."))?;
             wiiload::merge_remote_input(remote, &mut frame);
+            // Reborn draws HOME in the 640-wide framebuffer at either aspect.
+            const HOME_WIDTH: u16 = hbc_rs::render::LOGICAL_WIDTH;
+            if let Some(pointer) = frame.pointer.as_mut() {
+                let home_axis = |value: i16, padded_extent: u16, home_extent: u16| {
+                    ((i32::from(value) + 64) * i32::from(home_extent)
+                        / (i32::from(padded_extent) + 128)) as i16
+                };
+                pointer.x = home_axis(pointer.x, logical_width, HOME_WIDTH);
+                let height = hbc_rs::render::LOGICAL_HEIGHT;
+                pointer.y = home_axis(pointer.y, height, height);
+            }
             let dashboard_consumed = update_controller_dashboard_with_request(
                 dashboard,
                 &snapshot,
@@ -2257,11 +2269,17 @@ fn run_home_overlay(
                     speaker = None;
                 }
             }
-            if !dashboard_consumed {
+            let now = ogc_lwp::sys::now_ticks();
+            let strip_remaining = home_slide_remaining(now.saturating_sub(strip_entered_at));
+            let mut panel_remaining = if overlay.page() == Page::Hbc {
+                home_slide_remaining(now.saturating_sub(panel_entered_at))
+            } else {
+                0
+            };
+            if !dashboard_consumed && strip_remaining == 0 && panel_remaining == 0 {
                 use hbc_rs::{app::Input, remote_speaker::Sound};
+                let page_before = overlay.page();
                 let network_sound = wiiload::merge_reborn_keys(keys, true, &mut frame);
-                let pointer_moved = frame.pointer != previous_pointer;
-                previous_pointer = frame.pointer;
                 let mut sound = None;
                 if let Some(channel) = overlay.speaker_channel() {
                     let down = wpad_sys::buttons_down(i32::from(channel));
@@ -2277,7 +2295,7 @@ fn run_home_overlay(
                         && let Some(pointer) = frame.pointer
                     {
                         let hit = overlay.focus_speaker_button(
-                            usize::from(logical_width),
+                            usize::from(HOME_WIDTH),
                             usize::from(hbc_rs::render::LOGICAL_HEIGHT),
                             pointer.x,
                             pointer.y,
@@ -2288,22 +2306,8 @@ fn run_home_overlay(
                             frame.pressed.retain(|&input| input != Input::Confirm);
                         }
                     }
-                } else if matches!(overlay.page(), Page::Strip | Page::Hbc)
-                    && let Some(pointer) = frame.pointer
-                    && (frame.pointer_pressed || pointer_moved && frame.pressed.is_empty())
-                {
-                    let hit = overlay.focus_hbc_button(
-                        usize::from(logical_width),
-                        usize::from(hbc_rs::render::LOGICAL_HEIGHT),
-                        pointer.x,
-                        pointer.y,
-                    );
-                    if frame.pointer_pressed {
-                        frame.pressed.retain(|&input| input != Input::Confirm);
-                        if hit {
-                            frame.pressed.push(Input::Confirm);
-                        }
-                    }
+                } else {
+                    overlay.update_hbc_pointer(HOME_WIDTH, hbc_rs::render::LOGICAL_HEIGHT, &frame);
                 }
                 let request = if let Some(sound) = sound
                     && !frame
@@ -2316,6 +2320,10 @@ fn run_home_overlay(
                     overlay.tick_input_frame(&frame)
                 }
                 .map_err(|error| format!("HOME input failed: {error:?}."))?;
+                if page_before != Page::Hbc && overlay.page() == Page::Hbc {
+                    panel_entered_at = now;
+                    panel_remaining = 256;
+                }
                 if overlay.is_open()
                     && speaker
                         .as_ref()
@@ -2431,9 +2439,9 @@ fn run_home_overlay(
             } else {
                 let minutes = ogc_system::time() / ogc_lwp::sys::TICKS_PER_SECOND / 60;
                 let clock = format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60);
-                hbc_rs::render::home_overlay_frame(
+                hbc_rs::render::home_overlay_animated_frame(
                     &overlay,
-                    logical_width,
+                    HOME_WIDTH,
                     startup.runtime().theme(),
                     &hbc_rs::render::HomeOverlayStatus {
                         version: "1.1.3",
@@ -2444,6 +2452,8 @@ fn run_home_overlay(
                             remotes[channel].then(|| wpad_sys::battery_level(channel as i32))
                         }),
                     },
+                    (146 * i32::from(strip_remaining) / 256) as i16,
+                    (-440 * i32::from(panel_remaining) / 256) as i16,
                 )
             };
             if !dashboard.is_open()
@@ -2484,6 +2494,14 @@ fn run_home_overlay(
     });
     ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=0\n"));
     result
+}
+
+#[cfg(all(target_arch = "powerpc", not(feature = "legacy-main-menu")))]
+fn home_slide_remaining(elapsed_ticks: u64) -> i16 {
+    // Reborn approaches 256 at 26 steps per sixtieth of a second.
+    let t =
+        (elapsed_ticks.saturating_mul(60 * 26) / ogc_lwp::sys::TICKS_PER_SECOND).min(256) as i32;
+    (256 - t * t * (3 * 256 - 2 * t) / (256 * 256)) as i16
 }
 
 #[cfg(target_arch = "powerpc")]

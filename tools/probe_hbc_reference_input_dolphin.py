@@ -57,12 +57,17 @@ def main():
                         help='Verify the Rust HBC controller dashboard and port-three reservation')
     parser.add_argument('--home-overlay', action='store_true',
                         help='Capture HOME and, with --controller-dashboard, check nested sync hotkeys')
+    parser.add_argument('--home-pointer', action='store_true',
+                        help='Capture live Wii Remote pointer focus in the HOME strip')
     parser.add_argument('--speaker-test', action='store_true',
                         help='Verify HBC Rust speaker Test submissions with a private SD WAV')
     parser.add_argument('--speaker-hbck-host',
                         help='Send speaker test keys over HBCK to this Mac address')
-    parser.add_argument('--wii-4-3', action='store_true',
+    aspect = parser.add_mutually_exclusive_group()
+    aspect.add_argument('--wii-4-3', action='store_true',
                         help='Set the Wii display to 4:3 in the private profile')
+    aspect.add_argument('--wii-16-9', action='store_true',
+                        help='Set the Wii display to 16:9 in the private profile')
     parser.add_argument('--single-core', action='store_true',
                         help='Disable Dolphin dual core for timing-sensitive captures')
     parser.add_argument('--home-framebuffer-host',
@@ -85,6 +90,8 @@ def main():
     args = parser.parse_args()
     if args.speaker_test and (not args.home_overlay or args.controller_dashboard or args.app_dir):
         parser.error('--speaker-test requires --home-overlay without another probe mode')
+    if args.home_pointer and (not args.home_overlay or args.controller_dashboard or args.speaker_test):
+        parser.error('--home-pointer requires the standalone HOME check')
     if args.speaker_hbck_host:
         if not args.speaker_test:
             parser.error('--speaker-hbck-host requires --speaker-test')
@@ -200,7 +207,7 @@ def main():
                         'Buttons/+ = `Pipe/0/hbc-ui-remote:Button L`\n'
                         'Buttons/- = `Pipe/0/hbc-ui-remote:Button R`\n'
                         'Buttons/Home = `Pipe/0/hbc-ui-remote:Button START`\n')
-            if app_dir is not None or args.speaker_test:
+            if app_dir is not None or args.speaker_test or args.home_pointer:
                 with (config / 'WiimoteNew.ini').open('a') as mapping:
                     mapping.write('IR/Hide = `Pipe/0/hbc-ui-remote:Button Z`\n')
             (config / 'Hotkeys.ini').write_text(
@@ -226,6 +233,8 @@ def main():
                                 '-C', 'Dolphin.Core.SIDevice2=6']
                 if args.wii_4_3:
                     command += ['-C', 'SYSCONF.IPL.AR=False']
+                elif args.wii_16_9:
+                    command += ['-C', 'SYSCONF.IPL.AR=True']
                 if args.single_core and not args.verify_app_entry:
                     command += ['-C', 'Dolphin.Core.CPUThread=False']
                 if args.verify_app_entry:
@@ -268,7 +277,15 @@ def main():
                     if args.home_framebuffer_host:
                         from test_remote_input_dolphin import reborn_screen
                         path = args.output / f'{stage}.png'
-                        reborn_screen(args.home_framebuffer_host, path)
+                        deadline = time.monotonic() + 20
+                        while True:
+                            try:
+                                reborn_screen(args.home_framebuffer_host, path)
+                                break
+                            except ConnectionRefusedError:
+                                if process.poll() is not None or time.monotonic() >= deadline:
+                                    raise
+                                time.sleep(0.25)
                     else:
                         path = capture_screenshot(hotkey_fd, profile / 'ScreenShots', args.output)
                     result['stages'].append({'name': stage, 'screenshot': str(path)})
@@ -350,7 +367,12 @@ def main():
                 if args.home_overlay and not args.controller_dashboard:
                     remote.send('PRESS Z')
                     capture('browser-before-home')
-                    remote.button('START')
+                    if args.home_pointer and args.home_framebuffer_host:
+                        remote.send('PRESS START', delay=0.075)
+                        capture('home-entry-sample')
+                        remote.send('RELEASE START')
+                    else:
+                        remote.button('START')
                     time.sleep(1)
                     capture('home-open')
                     for button, stage in [('D_LEFT', 'home-left'), ('A', 'home-submenu'),
@@ -358,6 +380,11 @@ def main():
                         remote.button(button)
                         time.sleep(1)
                         capture(stage)
+                    if args.home_pointer:
+                        remote.send('RELEASE Z')
+                        for x, stage in [(0.66, 'home-pointer-right'), (0.31, 'home-pointer-left')]:
+                            remote.axes(x, 0.94)
+                            capture(stage)
                     remote.button('START')
                     time.sleep(1)
                     capture('browser-after-home')

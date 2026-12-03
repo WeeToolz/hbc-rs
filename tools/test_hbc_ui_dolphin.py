@@ -170,11 +170,11 @@ class RemotePipe:
     def __init__(self, fd):
         self.fd = fd
 
-    def send(self, message):
+    def send(self, message, delay=0.2):
         packet = (message + '\n').encode('ascii')
         if __import__('os').write(self.fd, packet) != len(packet):
             raise RuntimeError('Incomplete Dolphin Wii Remote pipe write')
-        time.sleep(0.2)
+        time.sleep(delay)
 
     def button(self, name):
         name = {'1': 'X', '2': 'Y'}.get(name, name)

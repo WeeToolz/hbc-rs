@@ -145,6 +145,8 @@ pub struct AppHomeOverlay {
     remotes: [bool; 4],
     test_channel: u8,
     speaker_status: &'static str,
+    pointer_anchor: Option<crate::platform::input::PointerPosition>,
+    pointer_aiming: bool,
 }
 
 impl Default for AppHomeOverlay {
@@ -160,6 +162,8 @@ impl Default for AppHomeOverlay {
             remotes: [false; 4],
             test_channel: 0,
             speaker_status: "",
+            pointer_anchor: None,
+            pointer_aiming: false,
             slots: [
                 None,
                 Some(Slot {
@@ -224,6 +228,8 @@ impl AppHomeOverlay {
         self.selected = 2;
         self.confirm = None;
         self.wait_home_release = require_release;
+        self.pointer_anchor = None;
+        self.pointer_aiming = false;
         self.reselect_enabled();
         Ok(())
     }
@@ -559,11 +565,47 @@ impl AppHomeOverlay {
             }
         });
         if let Some(index) = hit {
-            self.selected = index;
-            self.confirm = None;
+            if self.selected != index {
+                self.selected = index;
+                self.confirm = None;
+            }
             true
         } else {
             false
+        }
+    }
+
+    /// Directional input takes focus until the pointer moves more than six pixels.
+    pub fn update_hbc_pointer(
+        &mut self,
+        width: u16,
+        height: u16,
+        frame: &crate::platform::input::InputFrame,
+    ) {
+        use crate::app::Input;
+        let Some(point) = frame.pointer else {
+            self.pointer_anchor = None;
+            self.pointer_aiming = false;
+            return;
+        };
+        let moved = self.pointer_anchor.is_none_or(|anchor| {
+            let dx = i64::from(point.x) - i64::from(anchor.x);
+            let dy = i64::from(point.y) - i64::from(anchor.y);
+            dx * dx + dy * dy > 36
+        });
+        if moved {
+            self.pointer_anchor = Some(point);
+            self.pointer_aiming = true;
+        }
+        if frame
+            .pressed
+            .iter()
+            .any(|input| matches!(input, Input::Up | Input::Down | Input::Left | Input::Right))
+        {
+            self.pointer_aiming = false;
+        }
+        if self.pointer_aiming {
+            self.focus_hbc_button(usize::from(width), usize::from(height), point.x, point.y);
         }
     }
 
@@ -915,6 +957,36 @@ mod tests {
             assert_eq!(ui.page(), Page::Exit);
             assert!(!ui.item_enabled(0));
             assert_eq!(ui.selected(), 1);
+        }
+    }
+
+    #[test]
+    fn hbc_pointer_takes_focus_only_after_moving_past_the_dpad_threshold() {
+        use crate::{
+            app::Input,
+            platform::input::{InputFrame, PointerPosition},
+        };
+        for width in [640, 852] {
+            let mut ui = AppHomeOverlay::default();
+            ui.configure_hbc(false);
+            ui.open_programmatically().unwrap();
+            let mut frame = InputFrame {
+                pointer: Some(PointerPosition { x: 45, y: 430 }),
+                ..InputFrame::default()
+            };
+            ui.update_hbc_pointer(width, 480, &frame);
+            assert_eq!(ui.selected(), 0);
+            frame.pressed.push(Input::Right);
+            ui.update_hbc_pointer(width, 480, &frame);
+            ui.tick_input_frame(&frame).unwrap();
+            assert_eq!(ui.selected(), 1);
+            frame.pressed.clear();
+            frame.pointer.as_mut().unwrap().x = 51;
+            ui.update_hbc_pointer(width, 480, &frame);
+            assert_eq!(ui.selected(), 1);
+            frame.pointer.as_mut().unwrap().x = 52;
+            ui.update_hbc_pointer(width, 480, &frame);
+            assert_eq!(ui.selected(), 0);
         }
     }
 

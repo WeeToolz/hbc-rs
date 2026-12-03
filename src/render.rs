@@ -469,13 +469,25 @@ pub fn home_overlay_frame(
     theme: Option<&ThemeMetadata>,
     status: &HomeOverlayStatus<'_>,
 ) -> Frame {
+    home_overlay_animated_frame(overlay, logical_width, theme, status, 0, 0)
+}
+
+/// Draw the loader strip and HBC panel at their current transition offsets.
+pub fn home_overlay_animated_frame(
+    overlay: &crate::home_overlay_app::AppHomeOverlay,
+    logical_width: u16,
+    theme: Option<&ThemeMetadata>,
+    status: &HomeOverlayStatus<'_>,
+    strip_offset: i16,
+    panel_offset: i16,
+) -> Frame {
     use crate::home_overlay_app::{ChromeKind, OverlayText};
 
-    struct Labels<'a>(&'a mut Frame);
+    struct Labels<'a>(&'a mut Frame, usize, i16);
     impl OverlayText for Labels<'_> {
         fn draw_text(&mut self, label: &str, x: usize, y: usize, selected: bool) {
             self.0.text(
-                x as f32,
+                x as f32 + f32::from(if y < self.1 { self.2 } else { 0 }),
                 y as f32,
                 label,
                 1.0,
@@ -488,6 +500,7 @@ pub fn home_overlay_frame(
             );
         }
         fn draw_centered_text(&mut self, label: &str, center: usize, y: usize, selected: bool) {
+            let offset = f32::from(if y < self.1 { self.2 } else { 0 });
             if self.0.text_file.is_some() {
                 let before = self.0.text_runs.len();
                 self.draw_text(label, center, y, selected);
@@ -497,7 +510,7 @@ pub fn home_overlay_frame(
             } else {
                 let width = label.chars().count() as f32 * 6.0 * self.0.text_scale.max(1.0);
                 self.0.text(
-                    center as f32 - width / 2.0,
+                    center as f32 - width / 2.0 + offset,
                     y as f32,
                     label,
                     1.0,
@@ -519,30 +532,57 @@ pub fn home_overlay_frame(
     let (width, height) = (usize::from(logical_width), usize::from(LOGICAL_HEIGHT));
     let hbc_strip = overlay.hbc_strip_origin(width, height);
     let hbc_panel = overlay.hbc_panel_origin(width, height);
+    // Draw each layer's glow before its buttons so it cannot tint its neighbors.
+    let mut buttons = Vec::new();
+    let draw_buttons = |frame: &mut Frame, buttons: &mut Vec<(Rect, Color, bool)>| {
+        for &(bounds, _, focused) in buttons.iter() {
+            if focused {
+                draw_home_focus_glow(frame, bounds);
+            }
+        }
+        for (bounds, color, focused) in buttons.drain(..) {
+            let shades = if focused {
+                [138, 104, 85, 64]
+            } else if color.red == 26 {
+                [48, 34, 26, 18]
+            } else {
+                [74, 54, 38, 26]
+            };
+            draw_home_gradient(frame, bounds, shades.map(|s| Rgba(s, s, s, 255)));
+        }
+    };
     let _ = overlay.visit_rects(width, height, |item| {
+        let in_panel = hbc_panel.is_some() && item.y < height - 96;
         let bounds = rect(
-            item.x as f32,
+            item.x as f32 + f32::from(if in_panel { panel_offset } else { 0 }),
             item.y as f32,
             item.width as f32,
             item.height as f32,
         );
         if hbc_panel.is_some() || hbc_strip.is_some_and(|(_, y)| item.y >= y) {
             match item.kind {
-                ChromeKind::Panel => frame.fill(bounds, Color::rgb(18, 41, 55)),
+                ChromeKind::Panel => {
+                    draw_buttons(&mut frame, &mut buttons);
+                    draw_home_gradient(
+                        &mut frame,
+                        bounds,
+                        [
+                            Rgba(31, 70, 92, 255),
+                            Rgba(19, 39, 51, 255),
+                            Rgba(4, 10, 15, 255),
+                            Rgba(18, 41, 55, 255),
+                        ],
+                    );
+                }
                 ChromeKind::Button { focused } => {
-                    let shade = if focused { 85 } else { 38 };
-                    if focused {
-                        frame.fill(
-                            rect(
-                                bounds.x - 2.0,
-                                bounds.y - 2.0,
-                                bounds.width + 4.0,
-                                bounds.height + 4.0,
-                            ),
-                            Color::rgb(79, 184, 255),
-                        );
-                    }
-                    frame.fill(bounds, Color::rgb(shade, shade, shade));
+                    let shade = if focused {
+                        85
+                    } else if in_panel {
+                        item.color[0]
+                    } else {
+                        38
+                    };
+                    buttons.push((bounds, Color::rgb(shade, shade, shade), focused));
                 }
             }
             return;
@@ -559,11 +599,16 @@ pub fn home_overlay_frame(
             }
         }
     });
+    draw_buttons(&mut frame, &mut buttons);
     frame.set_text_style(theme_text_style(theme, "label", Color::rgb(255, 255, 255)));
     if hbc_strip.is_some() {
         frame.text_color = None;
     }
-    overlay.draw_labels(width, height, &mut Labels(&mut frame));
+    overlay.draw_labels(
+        width,
+        height,
+        &mut Labels(&mut frame, height - 96, panel_offset),
+    );
     if let Some((x, y)) = hbc_panel {
         for (index, (label, value)) in [
             ("Version", status.version),
@@ -574,9 +619,16 @@ pub fn home_overlay_frame(
         .enumerate()
         {
             let row = (y + 36 + index * 22) as f32;
-            frame.text((x + 10) as f32, row, label, 1.0, MUTED, 12);
             frame.text(
-                (x + 160) as f32,
+                (x + 10) as f32 + f32::from(panel_offset),
+                row,
+                label,
+                1.0,
+                MUTED,
+                12,
+            );
+            frame.text(
+                (x + 160) as f32 + f32::from(panel_offset),
                 row,
                 value,
                 1.0,
@@ -631,7 +683,71 @@ pub fn home_overlay_frame(
             run.right_align = true;
         }
     }
+    if strip_offset != 0 {
+        // Only the strip is present during its entry transition.
+        for fill in &mut frame.fills {
+            fill.bounds.y += f32::from(strip_offset);
+        }
+        for run in &mut frame.text_runs {
+            run.y += f32::from(strip_offset);
+        }
+    }
     frame
+}
+
+fn draw_home_focus_glow(frame: &mut Frame, bounds: Rect) {
+    for distance in 1..8 {
+        let t = 1.0 - distance as f32 / 8.0;
+        let color = Color {
+            alpha: (130.0 * t * t * (3.0 - 2.0 * t)) as u8,
+            ..Color::rgb(79, 184, 255)
+        };
+        let d = distance as f32;
+        for band in [
+            rect(bounds.x, bounds.y - d, bounds.width, 1.0),
+            rect(
+                bounds.x,
+                bounds.y + bounds.height + d - 1.0,
+                bounds.width,
+                1.0,
+            ),
+            rect(bounds.x - d, bounds.y, 1.0, bounds.height),
+            rect(
+                bounds.x + bounds.width + d - 1.0,
+                bounds.y,
+                1.0,
+                bounds.height,
+            ),
+        ] {
+            frame.fill(band, color);
+        }
+    }
+}
+
+fn draw_home_gradient(frame: &mut Frame, bounds: Rect, stops: [Rgba; 4]) {
+    let height = bounds.height as usize;
+    let radius = 6usize.min(height / 2);
+    let mut row = 0;
+    while row < height {
+        let edge = row.min(height - 1 - row);
+        let (inset, rows) = if edge < radius {
+            let dy = (radius - edge) as f32 - 0.5;
+            let r = radius as f32;
+            (r - libm::sqrtf(r * r - dy * dy), 1)
+        } else {
+            (0.0, 4.min(height - radius - row))
+        };
+        frame.fill(
+            rect(
+                bounds.x + inset,
+                bounds.y + row as f32,
+                bounds.width - inset * 2.0,
+                rows as f32,
+            ),
+            gradient_color(stops, (row as f32 + rows as f32 / 2.0) / bounds.height),
+        );
+        row += rows;
+    }
 }
 
 impl Frame {
@@ -2226,6 +2342,32 @@ fn rect(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn home_strip_transition_moves_chrome_and_labels_with_the_focus_glow() {
+        use super::*;
+        let mut overlay = crate::home_overlay_app::AppHomeOverlay::default();
+        overlay.configure_hbc(false);
+        overlay.open_programmatically().unwrap();
+        let status = HomeOverlayStatus {
+            version: "1.1.3",
+            ios: "",
+            network: "",
+            clock: "12:00",
+            batteries: [None; 4],
+        };
+        let settled = home_overlay_frame(&overlay, LOGICAL_WIDTH, None, &status);
+        let entering = home_overlay_animated_frame(&overlay, LOGICAL_WIDTH, None, &status, 28, 0);
+        assert!(settled.fills.iter().any(|fill| fill.color.alpha < 130));
+        assert_eq!(settled.fills.len(), entering.fills.len());
+        for (first, second) in settled.fills.iter().zip(&entering.fills) {
+            assert_eq!(first.bounds.y + 28.0, second.bounds.y);
+            assert_eq!(first.color, second.color);
+        }
+        for (first, second) in settled.text_runs.iter().zip(&entering.text_runs) {
+            assert_eq!(first.y + 28.0, second.y);
+        }
+    }
+
     #[test]
     fn drawing_paths_share_rectangle_validity() {
         let valid = Rect {

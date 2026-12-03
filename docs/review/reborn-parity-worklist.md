@@ -33,9 +33,13 @@ or protocol with Reborn, test both behaviors.
    entry to the HBC panel, and focus return to HBC on Back. The Rust strip
    now uses Reborn's settled placement and displays the clock and remote
    status. The HBC panel uses two columns and groups status and actions.
-   Compare live pointer focus and animation with both reference builds.
-   Reborn's rounded gradients and focus glow still differ.
-   See the [new captures](evidence/2026-12-03-home-strip-layout/README.md).
+   The [16:9 comparison](evidence/2026-12-03-home-widescreen/README.md)
+   records the framebuffer layout, pointer focus, and the strip's entry.
+   Rust now uses Reborn's pointer movement threshold, entry easing, and
+   640-pixel HOME grid at either aspect. Remaining checks include the
+   drawer exit sequence, the rounded corners of the focus glow, and
+   physical Wii input. See the
+   [earlier 4:3 captures](evidence/2026-12-03-home-strip-layout/README.md).
 2. **Verify Wii Remote speaker output on hardware when available.**
    The Test page routes local input and HBCK keys to the selected Wii
    Remote. Dolphin verified ADPCM, PCM, and SD `speaker.wav` transfers

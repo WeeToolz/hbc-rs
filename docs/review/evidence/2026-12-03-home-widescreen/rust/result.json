@@ -1,0 +1,86 @@
+{
+  "image": "/Volumes/SSD/WiiDev/tmp/hbc-home-wide-pya67uka/home-wide.dol",
+  "sha256": "88ecfcb8b4339d929fb2463d80f1315c27846125c6b9ba9cc0edc92b18cd9705",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp/hbc-home-wide-pya67uka",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-03-home-widescreen/rust/browser-before-home.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-03-home-widescreen/rust/home-open.png"
+    },
+    {
+      "name": "home-left",
+      "screenshot": "docs/review/evidence/2026-12-03-home-widescreen/rust/home-left.png"
+    },
+    {
+      "name": "home-submenu",
+      "screenshot": "docs/review/evidence/2026-12-03-home-widescreen/rust/home-submenu.png"
+    },
+    {
+      "name": "home-submenu-back",
+      "screenshot": "docs/review/evidence/2026-12-03-home-widescreen/rust/home-submenu-back.png"
+    },
+    {
+      "name": "home-pointer-right",
+      "screenshot": "docs/review/evidence/2026-12-03-home-widescreen/rust/home-pointer-right.png"
+    },
+    {
+      "name": "home-pointer-left",
+      "screenshot": "docs/review/evidence/2026-12-03-home-widescreen/rust/home-pointer-left.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-03-home-widescreen/rust/browser-after-home.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-home-wide-pya67uka/hbc-c-input-yg0trwyj",
+    "-e",
+    "/Volumes/SSD/WiiDev/tmp/hbc-home-wide-pya67uka/home-wide.dol",
+    "-C",
+    "SYSCONF.IPL.AR=True",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "dolphin_exit_code": 0
+}
