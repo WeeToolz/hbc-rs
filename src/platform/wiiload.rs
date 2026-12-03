@@ -123,6 +123,21 @@ impl Shared {
         completion
     }
 
+    fn record_upload_result(&self, result: &'static str, error: Option<&'static str>, text: &str) {
+        let now = remote_now_ms();
+        let irq = ogc_irq::irq_disable();
+        // SAFETY: Both the worker and main loop mask IRQs for the full update.
+        let completion = unsafe { &mut *self.upload_completion.get() };
+        *completion = Some(UploadCompletion::next(
+            *completion,
+            now,
+            result,
+            error,
+            text,
+        ));
+        ogc_irq::irq_restore(irq);
+    }
+
     fn set_upload_metadata(&self, metadata: RebornUploadMetadata) {
         // SAFETY: Only the network worker sets or takes this pending value.
         unsafe { *self.pending_upload_metadata.get() = Some(metadata) };
@@ -149,17 +164,7 @@ static SHARED: Shared = Shared::new();
 
 /// Publish the final result of a Wiiload operation from the main loop.
 pub fn record_upload_result(result: &'static str, error: Option<&'static str>, text: &str) {
-    let completion = UploadCompletion::next(
-        SHARED.upload_completion(),
-        remote_now_ms(),
-        result,
-        error,
-        text,
-    );
-    let irq = ogc_irq::irq_disable();
-    // SAFETY: The main loop is the only writer, and IRQs are masked.
-    unsafe { SHARED.upload_completion.get().write(Some(completion)) };
-    ogc_irq::irq_restore(irq);
+    SHARED.record_upload_result(result, error, text);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -703,7 +708,9 @@ fn worker_main(shared: &Shared) -> ReceiverStatus {
                 }
             }
             Err(ReceiveError::Memory) => shared.set_status(ReceiverStatus::MemoryError),
-            Err(ReceiveError::Invalid) => shared.set_status(ReceiverStatus::InvalidUpload),
+            Err(ReceiveError::Invalid | ReceiveError::Uncompress) => {
+                shared.set_status(ReceiverStatus::InvalidUpload);
+            }
             Err(ReceiveError::Stopped) => break,
         }
         if !shared.is_stopped() && !has_pending_payload(shared) {
@@ -902,6 +909,7 @@ fn initialize_network(shared: &Shared) -> bool {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ReceiveError {
     Invalid,
+    Uncompress,
     Memory,
     Stopped,
 }
@@ -1261,6 +1269,26 @@ fn receive_client(
         return Ok(None);
     }
     let header = WiiloadHeader::decode(&header_bytes).map_err(|_| ReceiveError::Invalid)?;
+    let result = receive_upload(shared, client, header, started_at);
+    if let Err(error) = result {
+        let (code, text) = match error {
+            ReceiveError::Invalid => ("receive", "Error while receiving the application"),
+            ReceiveError::Uncompress => ("uncompress", "Error uncompressing the received data"),
+            ReceiveError::Memory => ("out_of_memory", "Not enough memory"),
+            ReceiveError::Stopped => return Err(error),
+        };
+        shared.take_upload_metadata(remote_now_ms());
+        shared.record_upload_result("error", Some(code), text);
+    }
+    result.map(Some)
+}
+
+fn receive_upload(
+    shared: &Shared,
+    client: i32,
+    header: WiiloadHeader,
+    started_at: u64,
+) -> Result<WiiloadPayload, ReceiveError> {
     shared.set_status(ReceiverStatus::Receiving);
     let body_len = header.body_len().map_err(|_| ReceiveError::Invalid)?;
     shared.receive_completed.store(0, Ordering::Release);
@@ -1284,8 +1312,8 @@ fn receive_client(
         .map_err(|error| match error {
             crate::wiiload::StreamDecodeError::Source(source) => source,
             crate::wiiload::StreamDecodeError::Allocation => ReceiveError::Memory,
-            crate::wiiload::StreamDecodeError::SizeMismatch => ReceiveError::Invalid,
-            crate::wiiload::StreamDecodeError::Invalid => ReceiveError::Invalid,
+            crate::wiiload::StreamDecodeError::SizeMismatch
+            | crate::wiiload::StreamDecodeError::Invalid => ReceiveError::Uncompress,
         })?
     } else {
         let data_len = header.data_len as usize;
@@ -1309,7 +1337,7 @@ fn receive_client(
         data.len(),
         args.len()
     ));
-    Ok(Some(WiiloadPayload { data, args }))
+    Ok(WiiloadPayload { data, args })
 }
 
 fn send_screenshot(shared: &Shared, client: i32, started_at: u64) -> Result<(), ReceiveError> {
@@ -1683,7 +1711,7 @@ fn receive_devfile_errno(error: ReceiveError) -> i32 {
     match error {
         ReceiveError::Stopped => -crate::devfile::errno::EINTR,
         ReceiveError::Memory => -crate::devfile::errno::ENOMEM,
-        ReceiveError::Invalid => -crate::devfile::errno::EIO,
+        ReceiveError::Invalid | ReceiveError::Uncompress => -crate::devfile::errno::EIO,
     }
 }
 

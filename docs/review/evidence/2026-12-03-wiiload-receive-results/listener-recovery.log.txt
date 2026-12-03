@@ -1,0 +1,5 @@
+Interrupted Wiiload header closed; next client succeeded
+Interrupted Wiiload data closed; next client succeeded
+Interrupted Wiiload arguments closed; next client succeeded
+Interrupted Wiiload compressed data closed; next client succeeded
+Interrupted Wiiload compressed arguments closed; next client succeeded

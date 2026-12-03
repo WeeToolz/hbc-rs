@@ -86,6 +86,26 @@ def wait_upload_result(host, seq, result, error=None, text=""):
     raise RuntimeError(f"upload result timed out: {expected!r}")
 
 
+def check_wiiload_receive_results(host):
+    if reborn_status(host)["upload"] is not None:
+        raise RuntimeError("expected no completed upload at startup")
+    header = b"HAXX\0\x05\0\0" + (8).to_bytes(4, "big") + bytes(4)
+    broken_zlib = b"not zlib"
+    compressed_header = header[:12] + (32).to_bytes(4, "big")
+    outcomes = []
+    for seq, (packet, error, message) in enumerate((
+        (header + b"short", "receive", "Error while receiving the application"),
+        (compressed_header + broken_zlib, "uncompress", "Error uncompressing the received data"),
+    ), start=1):
+        with socket.create_connection((host, 4299), timeout=5) as connection:
+            connection.sendall(packet)
+        status = wait_upload_result(host, seq, "error", error, message)
+        outcomes.append(status["upload"])
+        # Let Reborn's error dialog expire before another upload or shutdown.
+        time.sleep(11)
+    return outcomes
+
+
 def check_app_uploads(host):
     deadline = time.monotonic() + 30
     while reborn_status(host).get("device") != "sd":
@@ -480,6 +500,8 @@ def main():
     parser.add_argument("--reborn-key-transitions", action="store_true", help="check HBCK screen transitions in a diagnostic build")
     parser.add_argument("--reborn-key-eof", action="store_true", help="check an interrupted HBCK body")
     parser.add_argument("--wiiload-eof", action="store_true", help="check interrupted Wiiload reads")
+    parser.add_argument("--wiiload-receive-results", action="store_true",
+                        help="check HBCS results for receive and decompression errors")
     parser.add_argument("--wiiload-theme", action="store_true", help="check received theme application")
     parser.add_argument("--reborn-theme-control", action="store_true", help="check Reborn C theme upload status")
     parser.add_argument("--reborn-transfer-style", action="store_true", help="check HBCT style replies and HBCS state")
@@ -550,14 +572,14 @@ def main():
                     "-C","Dolphin.Analytics.Enabled=False",
                     "-C",f"Dolphin.Core.WiiSDCard={'True' if args.sd_image else 'False'}",
                     *(["-C", "Dolphin.Core.CPUThread=False"]
-                      if args.reborn_theme_control or args.wiiload_theme else [])],
+                      if args.reborn_theme_control or args.wiiload_theme or args.wiiload_receive_results else [])],
                     stdout=output_log, stderr=subprocess.STDOUT)
     try:
         deadline = time.monotonic() + args.startup_timeout
         while time.monotonic()<deadline:
             if process.poll() is not None:
                 raise RuntimeError("Dolphin exited before the HBC listener became ready")
-            if args.reborn_theme_control or args.reborn_transfer_style or args.reborn_file or args.reborn_screen or args.reborn_hardware_info or args.reborn_netlog or args.reborn_lastlog_empty or args.reborn_crash_empty or args.reborn_netlog_app:
+            if args.wiiload_receive_results or args.reborn_theme_control or args.reborn_transfer_style or args.reborn_file or args.reborn_screen or args.reborn_hardware_info or args.reborn_netlog or args.reborn_lastlog_empty or args.reborn_crash_empty or args.reborn_netlog_app:
                 try:
                     with socket.create_connection((args.host, 4299), timeout=.5) as probe:
                         probe.sendall(b"HBCS".ljust(16, b"\0"))
@@ -574,6 +596,11 @@ def main():
             if "panic" in text.lower(): raise RuntimeError("guest panic during startup")
             time.sleep(.25)
         else: raise RuntimeError("guest listener did not become ready")
+        if args.wiiload_receive_results:
+            result["wiiload_receive_results"] = check_wiiload_receive_results(args.host)
+            result["cases"] = [{"case": "wiiload-receive-results", "success": True, "result": 0}]
+            result["success"] = True
+            raise ReferenceComplete
         if args.reborn_theme_control:
             initial = reborn_status(args.host)
             if initial["upload"] is not None:
