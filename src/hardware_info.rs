@@ -485,17 +485,15 @@ fn usb_page(page: &mut JsonObject<'_>) {
     ];
     use core::sync::atomic::Ordering;
 
-    if !USB_INFO_STARTED.swap(true, Ordering::AcqRel) {
-        if ogc_usb::initialize() >= 0 {
-            ogc_lwp::sys::sleep_ticks(ogc_lwp::sys::TICKS_PER_SECOND * 3 / 10);
-        }
+    if !USB_INFO_STARTED.swap(true, Ordering::AcqRel) && ogc_usb::initialize() >= 0 {
+        ogc_lwp::sys::sleep_ticks(ogc_lwp::sys::TICKS_PER_SECOND * 3 / 10);
     }
     let mut entries = [ogc_usb::UsbDeviceEntry::default(); 32];
     let mut hid_entries = [ogc_usb::UsbDeviceEntry::default(); 32];
     let hid_count =
         ogc_usb::device_list(&mut hid_entries, ogc_usb::USB_CLASS_HID).unwrap_or_default();
     match ogc_usb::device_list(&mut entries, 0) {
-        Ok(count) if count == 0 => page.string("USB", "Nothing plugged in"),
+        Ok(0) => page.string("USB", "Nothing plugged in"),
         Ok(count) => {
             for entry in entries.iter().take(count) {
                 let hid = hid_entries
@@ -574,26 +572,26 @@ fn network_page(page: &mut JsonObject<'_>) {
                 ),
             );
         }
-        if let Some(length) = network_ioctl(0xb003, &mut buffer.0[..8]) {
-            if let Some((first, second)) = dns_servers(&buffer.0[..length]) {
-                page.formatted(
-                    "DNS",
-                    format_args!(
-                        "{}.{}.{}.{}{}",
-                        ogc_network::ip4_addr1(first),
-                        ogc_network::ip4_addr2(first),
-                        ogc_network::ip4_addr3(first),
-                        ogc_network::ip4_addr4(first),
-                        second.map_or_else(String::new, |address| alloc::format!(
-                            ", {}.{}.{}.{}",
-                            ogc_network::ip4_addr1(address),
-                            ogc_network::ip4_addr2(address),
-                            ogc_network::ip4_addr3(address),
-                            ogc_network::ip4_addr4(address)
-                        ))
-                    ),
-                );
-            }
+        if let Some(length) = network_ioctl(0xb003, &mut buffer.0[..8])
+            && let Some((first, second)) = dns_servers(&buffer.0[..length])
+        {
+            page.formatted(
+                "DNS",
+                format_args!(
+                    "{}.{}.{}.{}{}",
+                    ogc_network::ip4_addr1(first),
+                    ogc_network::ip4_addr2(first),
+                    ogc_network::ip4_addr3(first),
+                    ogc_network::ip4_addr4(first),
+                    second.map_or_else(String::new, |address| alloc::format!(
+                        ", {}.{}.{}.{}",
+                        ogc_network::ip4_addr1(address),
+                        ogc_network::ip4_addr2(address),
+                        ogc_network::ip4_addr3(address),
+                        ogc_network::ip4_addr4(address)
+                    ))
+                ),
+            );
         }
     } else {
         page.string("IP", "Not connected");
@@ -704,7 +702,7 @@ struct NetworkConfigInfo {
 
 #[cfg(any(target_arch = "powerpc", test))]
 fn default_gateway(routes: &[u8]) -> Option<u32> {
-    routes.chunks_exact(24).find_map(|route| {
+    routes.as_chunks::<24>().0.iter().find_map(|route| {
         let network = u32::from_be_bytes(route.get(..4)?.try_into().ok()?);
         let gateway = u32::from_be_bytes(route.get(8..12)?.try_into().ok()?);
         (network == 0 && gateway != 0).then_some(gateway)

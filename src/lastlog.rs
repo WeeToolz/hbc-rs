@@ -61,9 +61,13 @@ fn why_name(why: u32) -> &'static str {
 }
 
 fn checksum(bytes: &[u8]) -> u32 {
-    bytes.chunks_exact(4).fold(0x5a17_c0de, |value, word| {
-        value.rotate_left(5) ^ u32::from_be_bytes(word.try_into().expect("four-byte chunk"))
-    })
+    bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .fold(0x5a17_c0de, |value, word| {
+            value.rotate_left(5) ^ u32::from_be_bytes(*word)
+        })
 }
 
 fn parse_record(bytes: &[u8; RECORD_LEN]) -> Option<Record<'_>> {
