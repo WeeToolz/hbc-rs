@@ -791,7 +791,6 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             report_pointer_press(pointer, pointer_target);
         }
         let screenshot_requested = frame.screenshot_requested;
-        #[cfg(feature = "hbck-diagnostics")]
         let screen_before_input = startup.runtime().controller().screen;
         let actions = startup.runtime_mut().update_frame_with_pointer(
             &mut frame,
@@ -800,11 +799,16 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             pointer_pressed,
             pointer_held,
         );
+        let screen_after_input = startup.runtime().controller().screen;
+        if screen_before_input != screen_after_input
+            && screen_after_input == hbc_rs::app::Screen::MainMenu
+        {
+            hbc_rs::platform::input::stop_pointer_rumble();
+        }
         #[cfg(feature = "hbck-diagnostics")]
-        if screen_before_input != startup.runtime().controller().screen {
+        if screen_before_input != screen_after_input {
             ogc_system::report(format_args!(
-                "HBC_UI_EVENT v=1 name=screen_change from={screen_before_input:?} to={:?}\n",
-                startup.runtime().controller().screen
+                "HBC_UI_EVENT v=1 name=screen_change from={screen_before_input:?} to={screen_after_input:?}\n"
             ));
         }
         #[cfg(feature = "startup-diagnostics")]
@@ -912,17 +916,21 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             }
             scene.status_indicators(network_active, indicators.gecko_active);
         }
-        bubble_clock_frames += 1;
-        if bubble_clock_frames >= 600 {
-            bubble_clock_frames = 0;
-            let now_minutes = ogc_system::time() / 60;
-            bubble_minute_cycle = ((now_minutes % 1440 + 1200) % 1440) as u16;
-        }
-        let bubbles = background_animation.tick(
-            view_width,
-            bubble_minute_cycle,
-            pointer.map(|point| (f32::from(point.x), f32::from(point.y))),
-        );
+        let bubbles = if screen_after_input == hbc_rs::app::Screen::MainMenu {
+            background_animation.drawables()
+        } else {
+            bubble_clock_frames += 1;
+            if bubble_clock_frames >= 600 {
+                bubble_clock_frames = 0;
+                let now_minutes = ogc_system::time() / 60;
+                bubble_minute_cycle = ((now_minutes % 1440 + 1200) % 1440) as u16;
+            }
+            background_animation.tick(
+                view_width,
+                bubble_minute_cycle,
+                pointer.map(|point| (f32::from(point.x), f32::from(point.y))),
+            )
+        };
         #[cfg(feature = "debugger-network")]
         {
             bubble_target_frames += 1;

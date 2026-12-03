@@ -48,6 +48,15 @@ unsafe extern "C" fn on_console_sync(held: u32) {
 pub fn take_console_sync_press() -> bool {
     CONSOLE_SYNC_PRESSED.swap(false, Ordering::AcqRel)
 }
+
+/// Stop the pointer owner's rumble before the HOME menu takes over.
+#[cfg(target_arch = "powerpc")]
+pub fn stop_pointer_rumble() {
+    let owner = POINTER_OWNER.load(Ordering::Acquire);
+    if owner >= 0 {
+        let _ = wpad_sys::rumble(owner, 0);
+    }
+}
 #[cfg(target_arch = "powerpc")]
 static mut RIGHT_STICK_MAPPER: DigitalStickMapper<MAX_CONTROLLERS> = DigitalStickMapper::new();
 

@@ -286,6 +286,11 @@ impl BackgroundAnimation {
             }
         }
 
+        self.drawables()
+    }
+
+    /// Draw the current frame without moving or popping bubbles.
+    pub fn drawables(&self) -> Vec<BackgroundBubble> {
         let mut output = Vec::new();
         for (i, bubble) in self.bubbles.iter().enumerate() {
             if !bubble.popped {
@@ -353,6 +358,21 @@ impl BackgroundAnimation {
             self.bubbles[index].phase += self.bubbles[index].step;
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn home_background_snapshot_keeps_last_frame_until_animation_resumes() {
+    let mut animation = BackgroundAnimation::new(LOGICAL_WIDTH, 7, 720);
+    let before_home = animation.tick(LOGICAL_WIDTH, 720, None);
+    let mut uninterrupted = animation.clone();
+    for _ in 0..3 {
+        assert_eq!(animation.drawables(), before_home);
+    }
+    assert_eq!(
+        animation.tick(LOGICAL_WIDTH, 720, None),
+        uninterrupted.tick(LOGICAL_WIDTH, 720, None)
+    );
 }
 
 const BUBBLE_POP_RADIUS: f32 = 0.8;

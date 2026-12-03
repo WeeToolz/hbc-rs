@@ -1,0 +1,23 @@
+{
+  "dol_sha256": "daa6c5b4a3ecda20104679e238cc18b52ffaffa991b0ec71d0d6970ddb62b578",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": true,
+  "reborn_key_transitions": true,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "cases": [
+    {
+      "case": "reborn-key-transitions",
+      "success": true,
+      "result": 0
+    }
+  ]
+}
