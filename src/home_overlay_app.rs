@@ -446,6 +446,11 @@ impl AppHomeOverlay {
                     self.page = Page::Strip;
                 }
             }
+            Some(key @ (Key::Up | Key::Down | Key::Left | Key::Right))
+                if self.page == Page::Hbc =>
+            {
+                self.navigate_hbc(key)
+            }
             Some(Key::Up | Key::Left) => self.navigate(-1),
             Some(Key::Down | Key::Right) => self.navigate(1),
             Some(Key::Confirm) => {
@@ -514,6 +519,76 @@ impl AppHomeOverlay {
         self.tick(key, held)
     }
 
+    const HBC_PANEL_WIDTH: usize = 400;
+    const HBC_PANEL_HEIGHT: usize = 236;
+
+    pub(crate) fn hbc_panel_origin(&self, width: usize, height: usize) -> Option<(usize, usize)> {
+        (self.is_open() && self.page == Page::Hbc && width >= 440 && height >= 336)
+            .then(|| (20, height - 104 - Self::HBC_PANEL_HEIGHT))
+    }
+
+    pub(crate) fn hbc_strip_origin(&self, width: usize, height: usize) -> Option<(usize, usize)> {
+        (self.is_open() && self.hbc_bootmii.is_some() && width >= 440 && height >= 336)
+            .then(|| (20, height - 96))
+    }
+
+    fn hbc_button(index: usize) -> (usize, usize) {
+        (10 + index % 2 * 195, 112 + index / 2 * 42)
+    }
+
+    pub fn focus_hbc_button(&mut self, width: usize, height: usize, x: i16, y: i16) -> bool {
+        let hbc_panel = self.hbc_panel_origin(width, height).is_some();
+        if !hbc_panel
+            && (self.page != Page::Strip || self.hbc_strip_origin(width, height).is_none())
+        {
+            return false;
+        }
+        let mut index = 0;
+        let mut hit = None;
+        let _ = self.visit_rects(width, height, |bounds| {
+            if matches!(bounds.kind, ChromeKind::Button { .. })
+                && (self.page == Page::Strip || bounds.y < height - 96)
+            {
+                if self.enabled(index)
+                    && (bounds.x..bounds.x + bounds.width).contains(&(x as usize))
+                    && (bounds.y..bounds.y + bounds.height).contains(&(y as usize))
+                {
+                    hit = Some(index);
+                }
+                index += 1;
+            }
+        });
+        if let Some(index) = hit {
+            self.selected = index;
+            self.confirm = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn navigate_hbc(&mut self, key: Key) {
+        self.confirm = None;
+        let (x, y) = Self::hbc_button(self.selected);
+        self.selected = (0..self.count())
+            .filter(|&index| self.enabled(index))
+            .filter_map(|index| {
+                let (next_x, next_y) = Self::hbc_button(index);
+                let dx = next_x as isize - x as isize;
+                let dy = next_y as isize - y as isize;
+                let (along, side) = match key {
+                    Key::Left => (-dx, dy),
+                    Key::Right => (dx, dy),
+                    Key::Up => (-dy, dx),
+                    Key::Down => (dy, dx),
+                    _ => return None,
+                };
+                (along > 0).then_some((side != 0, along + 2 * side.abs(), index))
+            })
+            .min()
+            .map_or(self.selected, |(_, _, index)| index);
+    }
+
     // Both software and GX paths share this exact placement and labels.
     fn strip_geometry(width: usize, height: usize) -> Result<(usize, usize, usize), DrawError> {
         if width < 320 || height < 240 {
@@ -550,7 +625,14 @@ impl AppHomeOverlay {
         let Ok((strip_x, strip_y, cell_w)) = Self::strip_geometry(width, height) else {
             return;
         };
-        text.draw_text("HOME", strip_x + 8, strip_y + 4, false);
+        let hbc_strip = self.hbc_strip_origin(width, height);
+        let (strip_x, cell_w, label_y) = match hbc_strip {
+            Some((x, y)) => (x + 10, (width - 84) / 5, y + 41),
+            None => (strip_x, cell_w, strip_y + 39),
+        };
+        if hbc_strip.is_none() {
+            text.draw_text("HOME", strip_x + 8, strip_y + 4, false);
+        }
         for i in 0..5 {
             // Source the label from one policy, including pending confirmation.
             let label = if self.page == Page::Strip {
@@ -561,11 +643,22 @@ impl AppHomeOverlay {
             text.draw_centered_text(
                 label,
                 strip_x + i * (cell_w + 6) + cell_w / 2,
-                strip_y + 39,
+                label_y,
                 self.page == Page::Strip && i == self.selected,
             );
         }
-        if self.page != Page::Strip
+        if let Some((x, y)) = self.hbc_panel_origin(width, height) {
+            text.draw_text("The Homebrew Channel", x + 10, y + 8, false);
+            for index in 0..self.count() {
+                let (bx, by) = Self::hbc_button(index);
+                text.draw_centered_text(
+                    self.item_label(index),
+                    x + bx + 92,
+                    y + by + 7,
+                    index == self.selected && self.enabled(index),
+                );
+            }
+        } else if self.page != Page::Strip
             && let Ok((x, y)) = self.popup_geometry(width, height)
         {
             let title = match self.page {
@@ -639,11 +732,16 @@ impl AppHomeOverlay {
             return Ok(());
         }
         let (x, y, cw) = Self::strip_geometry(width, height)?;
+        let hbc_strip = self.hbc_strip_origin(width, height);
+        let (x, y, cw, margin, inset, button_y, button_height, strip_height) = match hbc_strip {
+            Some((x, y)) => (x, y, (width - 84) / 5, 20, 10, 34, 30, 74),
+            None => (x, y, cw, 16, 0, 28, 34, 70),
+        };
         visit(RectSpec {
             x,
             y,
-            width: width - 32,
-            height: 70,
+            width: width - 2 * margin,
+            height: strip_height,
             color: [16, 22, 35, 255],
             kind: ChromeKind::Panel,
         });
@@ -662,15 +760,43 @@ impl AppHomeOverlay {
                 [43, 56, 75, 255]
             };
             visit(RectSpec {
-                x: x + i * (cw + 6),
-                y: y + 28,
+                x: x + inset + i * (cw + 6),
+                y: y + button_y,
                 width: cw,
-                height: 34,
+                height: button_height,
                 color,
                 kind: ChromeKind::Button { focused: active },
             });
         }
-        if self.page != Page::Strip {
+        if let Some((x, y)) = self.hbc_panel_origin(width, height) {
+            visit(RectSpec {
+                x,
+                y,
+                width: Self::HBC_PANEL_WIDTH,
+                height: Self::HBC_PANEL_HEIGHT,
+                color: [16, 22, 35, 255],
+                kind: ChromeKind::Panel,
+            });
+            for index in 0..self.count() {
+                let (bx, by) = Self::hbc_button(index);
+                let focused = self.selected == index && self.enabled(index);
+                let shade = if focused {
+                    85
+                } else if self.enabled(index) {
+                    38
+                } else {
+                    26
+                };
+                visit(RectSpec {
+                    x: x + bx,
+                    y: y + by,
+                    width: 185,
+                    height: 30,
+                    color: [shade, shade, shade, 255],
+                    kind: ChromeKind::Button { focused },
+                });
+            }
+        } else if self.page != Page::Strip {
             let (px, py) = self.popup_geometry(width, height)?;
             let ph = self.panel_height();
             visit(RectSpec {
@@ -789,6 +915,29 @@ mod tests {
             assert_eq!(ui.page(), Page::Exit);
             assert!(!ui.item_enabled(0));
             assert_eq!(ui.selected(), 1);
+        }
+    }
+
+    #[test]
+    fn hbc_panel_uses_two_columns_for_pointer_and_directional_focus() {
+        for width in [640, 852] {
+            let mut ui = AppHomeOverlay::default();
+            ui.configure_hbc(false);
+            ui.open_programmatically().unwrap();
+            ui.tick(None, false).unwrap();
+            ui.tick(Some(Key::Left), false).unwrap();
+            ui.tick(Some(Key::Confirm), false).unwrap();
+            assert_eq!(ui.page(), Page::Hbc);
+            assert_eq!(ui.selected(), 0);
+            assert!(!ui.focus_hbc_button(width, 480, 240, 270));
+            assert!(ui.focus_hbc_button(width, 480, 240, 304));
+            assert_eq!(ui.selected(), 3);
+            ui.tick(Some(Key::Up), false).unwrap();
+            assert_eq!(ui.selected(), 0);
+            ui.tick(Some(Key::Down), false).unwrap();
+            assert_eq!(ui.selected(), 2);
+            ui.tick(Some(Key::Right), false).unwrap();
+            assert_eq!(ui.selected(), 3);
         }
     }
 

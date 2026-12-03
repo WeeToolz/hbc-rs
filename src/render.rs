@@ -454,12 +454,20 @@ pub struct HitTarget {
 mod controller_dashboard;
 pub use controller_dashboard::controller_dashboard_frame;
 
+pub struct HomeOverlayStatus<'a> {
+    pub version: &'a str,
+    pub ios: &'a str,
+    pub network: &'a str,
+    pub clock: &'a str,
+    pub batteries: [Option<u8>; 4],
+}
+
 /// Render the shared HOME policy at the current logical viewport size.
 pub fn home_overlay_frame(
     overlay: &crate::home_overlay_app::AppHomeOverlay,
     logical_width: u16,
     theme: Option<&ThemeMetadata>,
-    status: Option<(&str, &str, &str)>,
+    status: &HomeOverlayStatus<'_>,
 ) -> Frame {
     use crate::home_overlay_app::{ChromeKind, OverlayText};
 
@@ -509,6 +517,8 @@ pub fn home_overlay_frame(
         ..Frame::default()
     };
     let (width, height) = (usize::from(logical_width), usize::from(LOGICAL_HEIGHT));
+    let hbc_strip = overlay.hbc_strip_origin(width, height);
+    let hbc_panel = overlay.hbc_panel_origin(width, height);
     let _ = overlay.visit_rects(width, height, |item| {
         let bounds = rect(
             item.x as f32,
@@ -516,6 +526,27 @@ pub fn home_overlay_frame(
             item.width as f32,
             item.height as f32,
         );
+        if hbc_panel.is_some() || hbc_strip.is_some_and(|(_, y)| item.y >= y) {
+            match item.kind {
+                ChromeKind::Panel => frame.fill(bounds, Color::rgb(18, 41, 55)),
+                ChromeKind::Button { focused } => {
+                    let shade = if focused { 85 } else { 38 };
+                    if focused {
+                        frame.fill(
+                            rect(
+                                bounds.x - 2.0,
+                                bounds.y - 2.0,
+                                bounds.width + 4.0,
+                                bounds.height + 4.0,
+                            ),
+                            Color::rgb(79, 184, 255),
+                        );
+                    }
+                    frame.fill(bounds, Color::rgb(shade, shade, shade));
+                }
+            }
+            return;
+        }
         match item.kind {
             ChromeKind::Panel => frame.theme_art(bounds, ThemeArt::Dialog, false),
             ChromeKind::Button { focused } => {
@@ -529,19 +560,75 @@ pub fn home_overlay_frame(
         }
     });
     frame.set_text_style(theme_text_style(theme, "label", Color::rgb(255, 255, 255)));
+    if hbc_strip.is_some() {
+        frame.text_color = None;
+    }
     overlay.draw_labels(width, height, &mut Labels(&mut frame));
-    if let Some((version, ios, network)) = status {
-        let left = f32::from(logical_width) / 2.0 - 144.0;
-        frame.theme_art(rect(left, 110, 288, 82), ThemeArt::Dialog, false);
-        for (index, line) in [version, ios, network].into_iter().enumerate() {
+    if let Some((x, y)) = hbc_panel {
+        for (index, (label, value)) in [
+            ("Version", status.version),
+            ("IOS", status.ios),
+            ("Network", status.network),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let row = (y + 36 + index * 22) as f32;
+            frame.text((x + 10) as f32, row, label, 1.0, MUTED, 12);
             frame.text(
-                left + 12.0,
-                117.0 + index as f32 * 24.0,
-                line,
+                (x + 160) as f32,
+                row,
+                value,
                 1.0,
                 Color::rgb(255, 255, 255),
                 42,
             );
+        }
+    }
+    if let Some((x, y)) = hbc_strip {
+        frame.text(
+            (x + 10) as f32,
+            (y + 9) as f32,
+            &format!("The Homebrew Channel {}", status.version),
+            1.0,
+            Color::rgb(255, 255, 255),
+            32,
+        );
+        let mut right = f32::from(logical_width) - 30.0;
+        let top = (y + 10) as f32;
+        for (index, level) in status.batteries.iter().enumerate().rev() {
+            right -= if level.is_some() { 76.0 } else { 48.0 };
+            let color = if level.is_some() {
+                Color::rgb(127, 196, 224)
+            } else {
+                MUTED
+            };
+            frame.text(right, top, &format!("P{}", index + 1), 1.0, color, 2);
+            if let Some(level) = level {
+                let bars = u16::from(*level).min(208).div_ceil(52);
+                for bar in 0..4u16 {
+                    frame.fill(
+                        rect(right + 25.0 + f32::from(bar) * 6.0, top + 3.0, 4.0, 10.0),
+                        if bar < bars {
+                            color
+                        } else {
+                            Color::rgb(56, 56, 56)
+                        },
+                    );
+                }
+            }
+        }
+        let before = frame.text_runs.len();
+        frame.text(
+            right - 12.0,
+            top,
+            status.clock,
+            1.0,
+            Color::rgb(255, 255, 255),
+            5,
+        );
+        if let Some(run) = frame.text_runs.get_mut(before) {
+            run.right_align = true;
         }
     }
     frame

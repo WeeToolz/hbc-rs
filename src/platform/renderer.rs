@@ -66,7 +66,7 @@ pub unsafe fn draw_frame(
 ) -> Result<(), VideoError> {
     video.begin_frame();
     unsafe { draw_background(video, frame, theme)? };
-    unsafe { draw_contents(video, frame, icons, theme) }
+    unsafe { draw_contents(video, frame, icons, theme, true) }
 }
 
 /// Draw a modal over the saved framebuffer with the normal HBC text and shape pipeline.
@@ -89,7 +89,7 @@ pub unsafe fn draw_over_backdrop(
             f32::from(info.width),
             f32::from(info.height),
         )?;
-        draw_contents(video, frame, &[], theme)
+        draw_contents(video, frame, &[], theme, false)
     }
 }
 
@@ -176,6 +176,7 @@ unsafe fn draw_contents(
     frame: &Frame,
     icons: &[IconTexture],
     theme: &ThemeTextures,
+    background_fill_drawn: bool,
 ) -> Result<(), VideoError> {
     let info = video.info();
     for command in &frame.commands {
@@ -272,7 +273,7 @@ unsafe fn draw_contents(
                 unsafe { draw_texture_or_fill(video, texture, bounds, fallback)? };
             }
             FrameCommand::Fill(index) => {
-                if index == 0 {
+                if index == 0 && background_fill_drawn {
                     continue;
                 }
                 let Some(fill) = frame.fills.get(index) else {

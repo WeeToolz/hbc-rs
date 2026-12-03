@@ -1,0 +1,78 @@
+{
+  "image": "/Volumes/SSD/WiiDev/tmp/hbc-strip-mihrgsdm/hbc-home.dol",
+  "sha256": "1ffad1427ad4f6bce82c4364402b3505dc5017ff0104263387623fcb46b3bde3",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "Reviewed settled HOME captures: Exit on open, HBC on Left, About in the panel, HBC on Back, then restored browser.",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "browser-before-home.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "home-open.png"
+    },
+    {
+      "name": "home-left",
+      "screenshot": "home-left.png"
+    },
+    {
+      "name": "home-submenu",
+      "screenshot": "home-submenu.png"
+    },
+    {
+      "name": "home-submenu-back",
+      "screenshot": "home-submenu-back.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "browser-after-home.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-vi0dw01m",
+    "-e",
+    "/Volumes/SSD/WiiDev/tmp/hbc-strip-mihrgsdm/hbc-home.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "dolphin_exit_code": 0
+}

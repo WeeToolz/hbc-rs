@@ -9,6 +9,20 @@ the operation. Keep extra Rust features, including the controller dashboard,
 network editor and scanner, and diagnostics. Where a feature shares a button
 or protocol with Reborn, test both behaviors.
 
+## First priority when the Wii SD card is available
+
+- Copy the staged Priiloader 0.10.0 app and the two packages from the
+  [VI startup run](evidence/2026-12-03-vi-startup-parity/README.md) to
+  their separate directories under `apps/`. Read back both DOLs and
+  check them against the recorded SHA-256 values. Copy the Priiloader
+  icon, metadata, and hacks file with its DOL.
+- Launch the normal Rust DOL from the same Homebrew Channel that starts
+  Reborn C. If Rust stays black, launch HBC Rust Diagnostic and record the
+  last label or record that no label appeared.
+- Once Rust starts, check Wii Remote input, red SYNC discovery, new
+  pairing, GameCube port ownership, and speaker sound. Then check SD reads,
+  app handoff, System Menu return, and power actions.
+
 ## Changes to make
 
 1. **Verify the connected HOME overlay against Reborn.**
@@ -16,10 +30,12 @@ or protocol with Reborn, test both behaviors.
    and routes actions through the existing HBC handlers. Dolphin confirms
    that Controllers returns to the same HOME frame and that About opens.
    The matched 4:3 framebuffer captures confirm Exit on open, About on
-   entry to the HBC panel, and focus return to HBC on Back. Match the strip
-   placement and status content, the HBC panel's two-column layout, and
-   Reborn's focus treatment. Compare pointer focus and animation in Dolphin.
-   See the [matched capture](evidence/2026-12-03-reborn-home-upload/README.md).
+   entry to the HBC panel, and focus return to HBC on Back. The Rust strip
+   now uses Reborn's settled placement and displays the clock and remote
+   status. The HBC panel uses two columns and groups status and actions.
+   Compare live pointer focus and animation with both reference builds.
+   Reborn's rounded gradients and focus glow still differ.
+   See the [new captures](evidence/2026-12-03-home-strip-layout/README.md).
 2. **Verify Wii Remote speaker output on hardware when available.**
    The Test page routes local input and HBCK keys to the selected Wii
    Remote. Dolphin verified ADPCM, PCM, and SD `speaker.wav` transfers
@@ -33,6 +49,7 @@ or protocol with Reborn, test both behaviors.
    [executable handoff run](evidence/2026-12-03-wiiload-launch-result/README.md)
    confirms Rust records the launch before it closes the listener. C and
    Rust both close the listener before the TCP poll captures the result.
+   Capture the launch-success reply on the wire before that shutdown.
    The [HBCA lifetime runs](evidence/2026-12-03-hbca-lifetime/README.md)
    confirm expiry and one-time ZIP consent through both receivers. Receive
    allocation failure remains open. The [zero-argument launch comparison](evidence/2026-12-03-wiiload-no-args/README.md)

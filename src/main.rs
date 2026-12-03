@@ -2198,11 +2198,12 @@ fn run_home_overlay(
     let logical_width = startup.logical_width();
     let ios = String::from(startup.runtime().controller().main_menu_status().0);
     let network = wiiload::local_ip()
-        .map(|address| format!("Network: {}", core::net::Ipv4Addr::from(address)))
-        .unwrap_or_else(|| String::from("Network: Not initialized"));
+        .map(|address| format!("{}", core::net::Ipv4Addr::from(address)))
+        .unwrap_or_else(|| String::from("Not initialized"));
     let mut action = Action::None;
     let mut find_requested = false;
     let mut speaker = None::<hbc_rs::platform::remote_speaker::Playback>;
+    let mut previous_pointer = None;
     ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=1\n"));
     let result = (|| {
         while overlay.is_open() {
@@ -2259,6 +2260,8 @@ fn run_home_overlay(
             if !dashboard_consumed {
                 use hbc_rs::{app::Input, remote_speaker::Sound};
                 let network_sound = wiiload::merge_reborn_keys(keys, true, &mut frame);
+                let pointer_moved = frame.pointer != previous_pointer;
+                previous_pointer = frame.pointer;
                 let mut sound = None;
                 if let Some(channel) = overlay.speaker_channel() {
                     let down = wpad_sys::buttons_down(i32::from(channel));
@@ -2283,6 +2286,22 @@ fn run_home_overlay(
                             frame.pressed.push(Input::Confirm);
                         } else if !hit {
                             frame.pressed.retain(|&input| input != Input::Confirm);
+                        }
+                    }
+                } else if matches!(overlay.page(), Page::Strip | Page::Hbc)
+                    && let Some(pointer) = frame.pointer
+                    && (frame.pointer_pressed || pointer_moved && frame.pressed.is_empty())
+                {
+                    let hit = overlay.focus_hbc_button(
+                        usize::from(logical_width),
+                        usize::from(hbc_rs::render::LOGICAL_HEIGHT),
+                        pointer.x,
+                        pointer.y,
+                    );
+                    if frame.pointer_pressed {
+                        frame.pressed.retain(|&input| input != Input::Confirm);
+                        if hit {
+                            frame.pressed.push(Input::Confirm);
                         }
                     }
                 }
@@ -2410,15 +2429,26 @@ fn run_home_overlay(
             let mut scene = if dashboard.is_open() {
                 controller_dashboard_scene(dashboard, logical_width)
             } else {
+                let minutes = ogc_system::time() / ogc_lwp::sys::TICKS_PER_SECOND / 60;
+                let clock = format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60);
                 hbc_rs::render::home_overlay_frame(
                     &overlay,
                     logical_width,
                     startup.runtime().theme(),
-                    (overlay.page() == Page::Hbc).then_some(("Version: 1.1.3", &ios, &network)),
+                    &hbc_rs::render::HomeOverlayStatus {
+                        version: "1.1.3",
+                        ios: &ios,
+                        network: &network,
+                        clock: &clock,
+                        batteries: core::array::from_fn(|channel| {
+                            remotes[channel].then(|| wpad_sys::battery_level(channel as i32))
+                        }),
+                    },
                 )
             };
             if !dashboard.is_open()
-                && overlay.speaker_channel().is_some()
+                && (overlay.speaker_channel().is_some()
+                    || matches!(overlay.page(), Page::Strip | Page::Hbc))
                 && let Some(pointer) = frame.pointer
             {
                 scene.pointer_cursor(f32::from(pointer.x), f32::from(pointer.y), false);
