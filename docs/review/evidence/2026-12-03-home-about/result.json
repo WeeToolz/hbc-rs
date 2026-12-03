@@ -1,0 +1,39 @@
+{
+  "dol_sha256": "41d7de9aff23db95daf2a1223ede998eaf8b42fbe1feee196d1f19c854791547",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": true,
+  "reborn_key_transitions": true,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "cases": [
+    {
+      "case": "reborn-key-transitions",
+      "success": true,
+      "result": 0
+    }
+  ],
+  "command": [
+    "/opt/homebrew/opt/python@3.15/bin/python3.15",
+    "tools/test_remote_input_dolphin.py",
+    "--host",
+    "192.168.1.52",
+    "--dol",
+    "/Volumes/SSD/WiiDev/tmp/hbc-home-about-d86hwtrd/hbc-about.dol",
+    "--reborn-keys",
+    "--reborn-key-transitions",
+    "--nand",
+    "/Users/user/Library/Application Support/Dolphin/Wii",
+    "--dolphin",
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "--output",
+    "/Volumes/SSD/WiiDev/tmp/hbc-home-about-d86hwtrd/run"
+  ]
+}

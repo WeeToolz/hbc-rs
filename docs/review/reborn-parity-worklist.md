@@ -18,6 +18,8 @@ or protocol with Reborn, test both behaviors.
    Reuse the existing overlay session, frame handling, and lifecycle actions
    where their behavior matches. Exercise the overlay with C and Rust in
    Dolphin, including the Controllers dashboard and the existing hotkeys.
+   The normal Rust build now returns from About directly to the browser.
+   See the [About return check](evidence/2026-12-03-home-about/README.md).
 2. **Add the Wii Remote sound checks to the overlay.**
    `HBC-DEVNET-KEY-01` records that the Rust queue accepts `1`, `2`, and
    `w` but drops them when it maps input to actions. Route them to Reborn's

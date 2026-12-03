@@ -1,0 +1,5 @@
+14:06:661 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=screen_change from=Browser to=MainMenu
+14:07:194 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=screen_change from=MainMenu to=About
+14:07:328 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=screen_change from=About to=Browser
+14:07:428 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=screen_change from=Browser to=MainMenu
+14:07:494 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC_UI_EVENT v=1 name=screen_change from=MainMenu to=Browser

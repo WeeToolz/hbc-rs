@@ -690,11 +690,7 @@ def main():
             release = bytearray.fromhex("48424349 0100 0000 00000020 03e8 0000 0000 0000 0000 0000 0000 0000 0000 0000")
             if exchange(args.host, release) != b"HBCI\x01\0\0\0":
                 raise RuntimeError("could not leave About")
-            await_transition("About", "MainMenu")
-            time.sleep(1.2)
-            if exchange(args.host, release) != b"HBCI\x01\0\0\0":
-                raise RuntimeError("could not leave MainMenu")
-            await_transition("MainMenu", "Browser")
+            await_transition("About", "Browser")
             result.setdefault("cases", []).append(
                 {"case": "reborn-key-transitions", "success": True, "result": 0}
             )

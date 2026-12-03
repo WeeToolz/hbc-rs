@@ -1099,7 +1099,11 @@ impl AppController {
             Screen::NetworkKeyboard => self.handle_network_keyboard(input),
             Screen::About => match input {
                 Input::Back | Input::Confirm => {
-                    self.screen = Screen::MainMenu;
+                    self.screen = if cfg!(feature = "legacy-main-menu") {
+                        Screen::MainMenu
+                    } else {
+                        Screen::Browser
+                    };
                     self.about_scroll = 0;
                     self.about_scroll_ticks = 0;
                     Action::None
@@ -2724,7 +2728,13 @@ mod tests {
         assert_eq!(controller.handle(Input::Confirm, &[]), Action::None);
         assert_eq!(controller.screen, Screen::About);
         controller.handle(Input::Back, &[]);
-        assert_eq!(controller.screen, Screen::MainMenu);
+        if cfg!(feature = "legacy-main-menu") {
+            assert_eq!(controller.screen, Screen::MainMenu);
+        } else {
+            assert_eq!(controller.screen, Screen::Browser);
+            controller.handle(Input::Home, &[]);
+            controller.handle(Input::Down, &[]);
+        }
         controller.handle(Input::Down, &[]);
         assert_eq!(
             controller.handle(Input::Confirm, &[]),
@@ -2784,6 +2794,24 @@ mod tests {
         controller.set_active_device(Some(0));
         controller.handle(Input::OpenOptions, &[]);
         assert_eq!(controller.pending_device(), 0);
+    }
+
+    #[test]
+    #[cfg(not(feature = "legacy-main-menu"))]
+    fn home_about_closes_to_the_same_browser_selection() {
+        let catalog = [app("one", "One", false), app("two", "Two", false)];
+        for close in [Input::Back, Input::Confirm] {
+            let mut controller = AppController::new();
+            controller.handle(Input::Down, &catalog);
+            controller.handle(Input::Home, &catalog);
+            controller.handle(Input::Down, &catalog);
+            controller.handle(Input::Confirm, &catalog);
+            assert_eq!(controller.screen, Screen::About);
+
+            assert_eq!(controller.handle(close, &catalog), Action::None);
+            assert_eq!(controller.screen, Screen::Browser);
+            assert_eq!(controller.selected_app.as_deref(), Some("two"));
+        }
     }
 
     #[test]
