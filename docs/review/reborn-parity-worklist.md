@@ -65,10 +65,11 @@ or protocol with Reborn, test both behaviors.
   buffer before it clears BSS. The earlier stack fix addresses a confirmed
   invalid store. The remaining entry differences require a checkpoint on
   the Wii before they can explain the black screen.
-- **Audio.** Reborn explicitly stops audio DMA and clears its callback
-  before video setup. Rust initializes DSP through the shared system
-  runtime and starts Wii Remote speaker playback from the Test page.
-  Check speaker output and cleanup on hardware.
+- **Audio.** Rust now stops console audio DMA and clears its callback
+  before video, as Reborn does. DSP initialization remains in the shared
+  runtime. Dolphin reads the DMA enable bit as zero before video setup.
+  Check physical startup and Wii Remote speaker output separately. See the
+  [audio startup run](evidence/2026-12-03-startup-audio-dma/README.md).
 
 ## Work that needs Wii evidence
 

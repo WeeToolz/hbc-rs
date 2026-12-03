@@ -96,6 +96,14 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
         "FP AFTER TRACE INIT ON",
         "FP AFTER TRACE INIT OFF",
     );
+    // The system runtime initializes DSP. Stop any DMA left by the loader
+    // before HBC sets up video. HBC does not use the console audio stream.
+    ogc_audio::stop_dma();
+    ogc_audio::register_dma_callback(None);
+    ogc_system::report(format_args!(
+        "HBC: startup audio DMA enabled={}\n",
+        ogc_audio::get_dma_enable_flag()
+    ));
     hbc_rs::platform::lifecycle::register_callbacks();
     #[cfg(feature = "startup-diagnostics")]
     hbc_rs::platform::diagnostics::mark("HEAP START");

@@ -86,6 +86,7 @@ dependencies = [
  "libm",
  "miniz_oxide",
  "ogc-alloc",
+ "ogc-audio",
  "ogc-bt-sync",
  "ogc-cache",
  "ogc-card-sys",
@@ -165,6 +166,23 @@ name = "ogc-alloc"
 version = "0.1.0"
 dependencies = [
  "ogc-irq-sys",
+]
+
+[[package]]
+name = "ogc-audio"
+version = "0.1.0"
+dependencies = [
+ "ogc-audio-sys",
+]
+
+[[package]]
+name = "ogc-audio-sys"
+version = "0.1.0"
+dependencies = [
+ "ogc-core",
+ "ogc-irq",
+ "ogc-lwp-driver",
+ "ogc-sys",
 ]
 
 [[package]]

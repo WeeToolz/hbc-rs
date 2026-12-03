@@ -36,6 +36,7 @@ ogc-ui = { path = "../libogc-rs/crates/services/ogc-ui" }
 gdb-transport = { path = "../libogc-rs/crates/compatibility/gdb-transport" }
 
 [target.'cfg(target_arch = "powerpc")'.dependencies]
+ogc-audio = { path = "../libogc-rs/crates/hardware/ogc-audio" }
 ogc-core = { path = "../libogc-rs/crates/core/ogc-core" }
 ogc-cache = { path = "../libogc-rs/crates/core/ogc-cache" }
 ogc-conf = { path = "../libogc-rs/crates/core/ogc-conf" }
