@@ -460,7 +460,7 @@ pub fn home_overlay_frame(
     theme: Option<&ThemeMetadata>,
     status: Option<(&str, &str, &str)>,
 ) -> Frame {
-    use crate::home_overlay_app::OverlayText;
+    use crate::home_overlay_app::{ChromeKind, OverlayText};
 
     struct Labels<'a>(&'a mut Frame);
     impl OverlayText for Labels<'_> {
@@ -486,29 +486,29 @@ pub fn home_overlay_frame(
     };
     let (width, height) = (usize::from(logical_width), usize::from(LOGICAL_HEIGHT));
     let _ = overlay.visit_rects(width, height, |item| {
-        frame.fill(
-            Rect {
-                x: item.x as f32,
-                y: item.y as f32,
-                width: item.width as f32,
-                height: item.height as f32,
-            },
-            Color::rgb(item.color[0], item.color[1], item.color[2]),
+        let bounds = rect(
+            item.x as f32,
+            item.y as f32,
+            item.width as f32,
+            item.height as f32,
         );
+        match item.kind {
+            ChromeKind::Panel => frame.theme_art(bounds, ThemeArt::Dialog, false),
+            ChromeKind::Button { focused } => {
+                let size = if item.width <= 160 {
+                    ButtonSize::Tiny
+                } else {
+                    ButtonSize::Large
+                };
+                frame.theme_art(bounds, ThemeArt::Button(size), focused);
+            }
+        }
     });
     frame.set_text_style(theme_text_style(theme, "label", Color::rgb(255, 255, 255)));
     overlay.draw_labels(width, height, &mut Labels(&mut frame));
     if let Some((version, ios, network)) = status {
         let left = f32::from(logical_width) / 2.0 - 144.0;
-        frame.fill(
-            Rect {
-                x: left,
-                y: 110.0,
-                width: 288.0,
-                height: 82.0,
-            },
-            Color::rgb(16, 22, 35),
-        );
+        frame.theme_art(rect(left, 110, 288, 82), ThemeArt::Dialog, false);
         for (index, line) in [version, ios, network].into_iter().enumerate() {
             frame.text(
                 left + 12.0,

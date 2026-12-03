@@ -23,12 +23,19 @@ pub enum FrameAction {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ChromeKind {
+    Panel,
+    Button { focused: bool },
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RectSpec {
     pub x: usize,
     pub y: usize,
     pub width: usize,
     pub height: usize,
     pub color: [u8; 4],
+    pub kind: ChromeKind,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -511,6 +518,7 @@ impl AppHomeOverlay {
             width: width - 32,
             height: 70,
             color: [16, 22, 35, 255],
+            kind: ChromeKind::Panel,
         });
         for i in 0..5 {
             let active = self.page == Page::Strip && self.selected == i;
@@ -532,6 +540,7 @@ impl AppHomeOverlay {
                 width: cw,
                 height: 34,
                 color,
+                kind: ChromeKind::Button { focused: active },
             });
         }
         if self.page != Page::Strip {
@@ -543,6 +552,7 @@ impl AppHomeOverlay {
                 width: 288,
                 height: ph,
                 color: [16, 22, 35, 255],
+                kind: ChromeKind::Panel,
             });
             for i in 0..self.count() {
                 let color = if !self.enabled(i) {
@@ -558,6 +568,9 @@ impl AppHomeOverlay {
                     width: 272,
                     height: 24,
                     color,
+                    kind: ChromeKind::Button {
+                        focused: self.selected == i && self.enabled(i),
+                    },
                 });
             }
         }

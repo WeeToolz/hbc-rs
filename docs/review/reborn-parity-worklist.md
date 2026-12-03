@@ -16,9 +16,9 @@ or protocol with Reborn, test both behaviors.
    and routes actions through the existing HBC handlers. Dolphin confirms
    that Controllers returns to the same HOME frame and that About opens.
    Repeat the C visual capture and compare the controls and layout. The
-   initial C HOME capture timed out. Compare Reborn’s rounded buttons, panel
-   corners, spacing, and focus treatment in the same viewport. Verify physical Wii actions when
-   available. See [the HOME run record](evidence/2026-12-03-hbc-home-overlay/README.md).
+   initial C HOME capture timed out. Rust now uses the rounded HBC button
+   and dialog artwork. Compare the remaining spacing and focus treatment
+   in the same viewport. Verify physical Wii actions when available. See [the HOME run record](evidence/2026-12-03-hbc-home-overlay/README.md).
 2. **Add the Wii Remote sound checks to the overlay.**
    `HBC-DEVNET-KEY-01` records that the Rust queue accepts `1`, `2`, and
    `w` but drops them when it maps input to actions. Route them to Reborn's

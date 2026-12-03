@@ -40,3 +40,13 @@ and terminated that Dolphin process. The [C control record](c-control.json)
 documents the limitation. This run validates the Rust flow. The C visual
 comparison and physical Wii checks for red SYNC, new pairing, speaker output,
 and system actions remain open.
+
+## Rounded HOME controls
+
+The follow-up build uses the existing HBC theme's rounded button and dialog
+textures for the HOME strip, its focus states, and its panels. It keeps the
+shared overlay's layout and input policy. The same Dolphin run passed with
+identical HOME captures before and after Controllers.
+
+[HOME strip](rounded-home-open.png) · [HBC actions](rounded-home-hbc-actions.png)
+· [Follow-up run](rounded-result.json)
