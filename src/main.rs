@@ -212,7 +212,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     let mut display_ready = false;
     let mut init_duration_ms = None;
     let mut frames_since_storage_scan = 0u8;
-    let mut pending_zip: Option<Vec<u8>> = None;
+    let mut pending_zip: Option<(Vec<u8>, String)> = None;
+    let mut installing_upload: Option<String> = None;
     let mut deferred_exit: Option<hbc_rs::platform::lifecycle::ExitRequest> = None;
     let mut wiiload_cleanup_notice_shown = false;
     let mut network_check: Option<hbc_rs::platform::network_restart::ConnectionCheck> = None;
@@ -480,6 +481,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             startup.runtime_mut().finish_wiiload_receiving();
         }
         if let Some(completion) = startup.poll_received_zip_install() {
+            let installed = completion.operation.is_ok() && completion.worker_join.is_ok();
             let (message, kind) = match (
                 completion.operation,
                 completion.cleanup_error,
@@ -500,6 +502,17 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                     hbc_rs::app::NoticeKind::Error,
                 ),
             };
+            if let Some(directory) = installing_upload.take() {
+                if installed {
+                    hbc_rs::platform::wiiload::record_upload_result("installed", None, &directory);
+                } else {
+                    hbc_rs::platform::wiiload::record_upload_result(
+                        "error",
+                        Some("extract"),
+                        &message,
+                    );
+                }
+            }
             startup.runtime_mut().show_notice_with_kind(&message, kind);
         }
         if let Some(progress) = startup.received_zip_install_progress() {
@@ -549,20 +562,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                             metadata.is_current(hbc_rs::platform::network_restart::now_ms())
                                 && metadata.install_without_asking()
                         }) {
-                            match startup.start_received_zip(payload.data) {
-                                Ok(()) => ogc_system::report(format_args!(
-                                    "HBC: received app ZIP install accepted by sender flag\n"
-                                )),
-                                Err(error) => {
-                                    ogc_system::report(format_args!(
-                                        "HBC: received app ZIP failed: {error:?}\n"
-                                    ));
-                                    startup.runtime_mut().show_notice_with_kind(
-                                        "Could not install the received app ZIP.",
-                                        hbc_rs::app::NoticeKind::Error,
-                                    );
-                                }
-                            }
+                            installing_upload =
+                                start_wiiload_install(&mut startup, payload.data, directory);
                         } else {
                             match startup.received_zip_destination_exists(&directory) {
                                 Ok(overwrite) => {
@@ -575,37 +576,56 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                                         extraction.total_bytes(),
                                         overwrite,
                                     );
-                                    pending_zip = Some(payload.data);
+                                    pending_zip = Some((payload.data, directory));
                                     startup.runtime_mut().request_wiiload_zip_confirmation();
                                     startup
                                         .runtime_mut()
                                         .set_wiiload_confirmation_text(confirmation);
                                 }
-                                Err(_) => startup
-                                    .runtime_mut()
-                                    .show_notice("Could not check the target storage folder."),
+                                Err(_) => {
+                                    let message = "Could not check the target storage folder.";
+                                    hbc_rs::platform::wiiload::record_upload_result(
+                                        "error",
+                                        Some("extract"),
+                                        message,
+                                    );
+                                    startup.runtime_mut().show_notice(message);
+                                }
                             }
                         }
                     }
                     Ok(hbc_rs::wiiload_zip::WiiloadZipClassification::Theme { .. }) => {
                         match startup.start_received_zip(payload.data) {
                             Ok(()) => {
-                                ogc_system::report(format_args!("HBC: received theme applied\n"))
+                                hbc_rs::platform::wiiload::record_upload_result("theme", None, "");
+                                ogc_system::report(format_args!("HBC: received theme applied\n"));
                             }
                             Err(error) => {
                                 ogc_system::report(format_args!(
                                     "HBC: received theme failed: {error:?}\n"
                                 ));
-                                startup.runtime_mut().show_notice_with_kind(
-                                    "Could not apply the received theme.",
-                                    hbc_rs::app::NoticeKind::Error,
+                                let message = "Could not apply the received theme.";
+                                hbc_rs::platform::wiiload::record_upload_result(
+                                    "error",
+                                    Some("theme"),
+                                    message,
                                 );
+                                startup
+                                    .runtime_mut()
+                                    .show_notice_with_kind(message, hbc_rs::app::NoticeKind::Error);
                             }
                         }
                     }
-                    Err(_) => startup
-                        .runtime_mut()
-                        .show_notice("Received ZIP is not a valid app or theme."),
+                    Err(_) => {
+                        hbc_rs::platform::wiiload::record_upload_result(
+                            "error",
+                            Some("bad_zip"),
+                            "This is not a usable ZIP file",
+                        );
+                        startup
+                            .runtime_mut()
+                            .show_notice("Received ZIP is not a valid app or theme.");
+                    }
                 }
             } else {
                 let plan = if payload.data.starts_with(b"\x7fELF") {
@@ -629,10 +649,20 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                             hbc_rs::loader::ios_launch_policy(false),
                             "Could not prepare the received application.",
                         ) {
+                            hbc_rs::platform::wiiload::record_upload_result(
+                                "error",
+                                Some("not_wii_app"),
+                                &notice,
+                            );
                             startup.runtime_mut().show_notice(&notice);
                         }
                     }
                     Err(error) => {
+                        hbc_rs::platform::wiiload::record_upload_result(
+                            "error",
+                            Some("not_wii_app"),
+                            "This is not a valid Wii application",
+                        );
                         ogc_system::report(format_args!(
                             "HBC: received executable validation failed: {error:?}\n"
                         ));
@@ -1294,18 +1324,15 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 continue;
             }
             if action == hbc_rs::app::Action::AcceptWiiloadZip {
-                if let Some(bytes) = pending_zip.take()
-                    && startup.start_received_zip(bytes).is_err()
-                {
-                    startup.runtime_mut().show_notice_with_kind(
-                        "Could not install the app or apply the theme.",
-                        hbc_rs::app::NoticeKind::Error,
-                    );
+                if let Some((bytes, directory)) = pending_zip.take() {
+                    installing_upload = start_wiiload_install(&mut startup, bytes, directory);
                 }
                 continue;
             }
             if action == hbc_rs::app::Action::RejectWiiloadZip {
-                pending_zip = None;
+                if pending_zip.take().is_some() {
+                    hbc_rs::platform::wiiload::record_upload_result("declined", None, "");
+                }
                 continue;
             }
             if action == hbc_rs::app::Action::LoadNetworkConfig {
@@ -1934,6 +1961,26 @@ fn prepare_services_for_handoff(
         }
     })
     .map_err(|(_, error)| error)
+}
+
+#[cfg(target_arch = "powerpc")]
+fn start_wiiload_install(
+    startup: &mut hbc_rs::platform::startup::WiiStartup,
+    bytes: Vec<u8>,
+    directory: String,
+) -> Option<String> {
+    match startup.start_received_zip(bytes) {
+        Ok(()) => Some(directory),
+        Err(error) => {
+            ogc_system::report(format_args!("HBC: received app ZIP failed: {error:?}\n"));
+            let message = "Could not install the received app ZIP.";
+            hbc_rs::platform::wiiload::record_upload_result("error", Some("extract"), message);
+            startup
+                .runtime_mut()
+                .show_notice_with_kind(message, hbc_rs::app::NoticeKind::Error);
+            None
+        }
+    }
 }
 
 #[cfg(target_arch = "powerpc")]

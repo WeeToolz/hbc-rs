@@ -12,10 +12,10 @@ use core::sync::atomic::{
 
 pub use crate::wiiload::ReceiverStatus;
 use crate::wiiload::{
-    IndicatorState, RebornUploadMetadata, WIILOAD_CLIENT_TIMEOUT_TICKS, WIILOAD_HEADER_LEN,
-    WIILOAD_TCP_PORT, WiiloadError, WiiloadHeader, WiiloadPayload, client_deadline_expired,
-    decode_reborn_upload_metadata, indicator_state as map_indicator_state, same_local_subnet_16,
-    socket_would_block,
+    IndicatorState, RebornUploadMetadata, UploadCompletion, WIILOAD_CLIENT_TIMEOUT_TICKS,
+    WIILOAD_HEADER_LEN, WIILOAD_TCP_PORT, WiiloadError, WiiloadHeader, WiiloadPayload,
+    client_deadline_expired, decode_reborn_upload_metadata, indicator_state as map_indicator_state,
+    same_local_subnet_16, socket_would_block,
 };
 #[cfg(feature = "debugger-network")]
 use libdb_sys::wii_network::CooperativeControl;
@@ -76,10 +76,12 @@ struct Shared {
     // The network worker owns pending metadata. The main thread only sees it
     // after the worker publishes the completed upload under payload_lock.
     pending_upload_metadata: UnsafeCell<Option<RebornUploadMetadata>>,
+    upload_completion: UnsafeCell<Option<UploadCompletion>>,
 }
 
 // `payload` is accessed only while `payload_lock` is held. The pending upload
-// metadata is accessed only by the single network worker.
+// metadata is accessed only by the single network worker. The Wii runs a
+// single PowerPC core, and accesses to upload_completion mask external IRQs.
 unsafe impl Sync for Shared {}
 
 impl Shared {
@@ -94,6 +96,7 @@ impl Shared {
             payload_lock: AtomicBool::new(false),
             payload: UnsafeCell::new(None),
             pending_upload_metadata: UnsafeCell::new(None),
+            upload_completion: UnsafeCell::new(None),
         }
     }
 
@@ -110,6 +113,14 @@ impl Shared {
 
     fn is_stopped(&self) -> bool {
         self.stopped.load(Ordering::Acquire)
+    }
+
+    fn upload_completion(&self) -> Option<UploadCompletion> {
+        let irq = ogc_irq::irq_disable();
+        // SAFETY: IRQs are masked during the snapshot on the single CPU.
+        let completion = unsafe { *self.upload_completion.get() };
+        ogc_irq::irq_restore(irq);
+        completion
     }
 
     fn set_upload_metadata(&self, metadata: RebornUploadMetadata) {
@@ -135,6 +146,21 @@ impl Drop for PayloadGuard<'_> {
 }
 
 static SHARED: Shared = Shared::new();
+
+/// Publish the final result of a Wiiload operation from the main loop.
+pub fn record_upload_result(result: &'static str, error: Option<&'static str>, text: &str) {
+    let completion = UploadCompletion::next(
+        SHARED.upload_completion(),
+        remote_now_ms(),
+        result,
+        error,
+        text,
+    );
+    let irq = ogc_irq::irq_disable();
+    // SAFETY: The main loop is the only writer, and IRQs are masked.
+    unsafe { SHARED.upload_completion.get().write(Some(completion)) };
+    ogc_irq::irq_restore(irq);
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReceivedUpload {
@@ -1943,6 +1969,9 @@ fn status_json(shared: &Shared) -> alloc::string::String {
         log: log_target(),
         lastlog: crate::lastlog::status(),
         crash: crate::crash_report::json(),
+        upload: shared
+            .upload_completion()
+            .map(|entry| (entry, remote_now_ms())),
     })
 }
 

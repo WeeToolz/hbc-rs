@@ -64,6 +64,72 @@ def reborn_status(host):
         return json.loads(read_exact(length))
 
 
+def send_wiiload(host, data):
+    header = b"HAXX\0\x05\0\0" + len(data).to_bytes(4, "big") + bytes(4)
+    with socket.create_connection((host, 4299), timeout=5) as connection:
+        connection.sendall(header + data)
+
+
+def wait_upload_result(host, seq, result, error=None, text=""):
+    expected = {"seq": seq, "result": result, "error": error, "text": text}
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        status = reborn_status(host)
+        upload = status.get("upload") or {}
+        if upload.get("seq", 0) >= seq:
+            age = upload.get("ago_ms")
+            if (any(key not in upload or upload[key] != value for key, value in expected.items())
+                    or type(age) is not int or age < 0):
+                raise RuntimeError(f"unexpected upload result: {upload!r}")
+            return status
+        time.sleep(.2)
+    raise RuntimeError(f"upload result timed out: {expected!r}")
+
+
+def send_rust_back(host):
+    args = argparse.Namespace(kind="logical", buttons=["b"], mask=0, hold_ms=120,
+                              release=False, pointer=None, scroll=0,
+                              left_stick=[0, 0], right_stick=[0, 0],
+                              triggers=[0, 0], screenshot=False)
+    client.send_packet(host, 4299, client.make_packet(args))
+
+
+def check_app_uploads(host, send_back):
+    deadline = time.monotonic() + 30
+    while reborn_status(host).get("device") != "sd":
+        if time.monotonic() >= deadline:
+            raise RuntimeError("app upload test did not mount the private SD image")
+        time.sleep(.2)
+
+    path = "sd:/apps/Demo/boot.elf"
+    if devfile_request(host, b"S", path)[0] != -2:
+        raise RuntimeError("app upload test requires an SD image without Demo")
+    archive = (ROOT / "tests/fixtures/wiiload-app.zip").read_bytes()
+    send_wiiload(host, archive)
+    deadline = time.monotonic() + 10
+    while ((reborn_status(host)["upload"] or {}).get("seq", 0) < 2
+           and time.monotonic() < deadline):
+        send_back(host)
+        time.sleep(.3)
+    declined = wait_upload_result(host, 2, "declined")["upload"]
+    if devfile_request(host, b"S", path)[0] != -2:
+        raise RuntimeError("declined upload wrote its boot file")
+
+    metadata = (b"HBCA" + struct.pack(">HH", 4, 1)).ljust(16, b"\0") + b"Demo"
+    if exchange(host, metadata) != bytes(8):
+        raise RuntimeError("upload confirmation flag was rejected")
+    send_wiiload(host, archive)
+    installed = wait_upload_result(host, 3, "installed", text="Demo")["upload"]
+    if devfile_request(host, b"G", path) != (0, b"ELF!"):
+        raise RuntimeError("installed upload boot file differs from the fixture")
+    return {"declined": declined, "installed": installed}
+
+
+def check_bad_upload(host, seq):
+    send_wiiload(host, b"PK\x03\x04" + bytes(252))
+    return wait_upload_result(host, seq, "error", "bad_zip", "This is not a usable ZIP file")["upload"]
+
+
 def reborn_hardware(host, mask):
     with socket.create_connection((host, 4299), timeout=30) as connection:
         connection.settimeout(30)
@@ -491,7 +557,9 @@ def main():
                     "-C","Dolphin.Interface.ConfirmStop=False",
                     "-C","Dolphin.Analytics.PermissionAsked=True",
                     "-C","Dolphin.Analytics.Enabled=False",
-                    "-C",f"Dolphin.Core.WiiSDCard={'True' if args.sd_image else 'False'}"],
+                    "-C",f"Dolphin.Core.WiiSDCard={'True' if args.sd_image else 'False'}",
+                    *(["-C", "Dolphin.Core.CPUThread=False"]
+                      if args.reborn_theme_control or args.wiiload_theme else [])],
                     stdout=output_log, stderr=subprocess.STDOUT)
     try:
         deadline = time.monotonic() + args.startup_timeout
@@ -517,31 +585,25 @@ def main():
         else: raise RuntimeError("guest listener did not become ready")
         if args.reborn_theme_control:
             initial = reborn_status(args.host)
-            initial_seq = (initial.get("upload") or {}).get("seq", 0)
+            if initial["upload"] is not None:
+                raise RuntimeError(f"expected no completed upload: {initial['upload']!r}")
             theme = (ROOT / "tests/fixtures/theme-valid.zip").read_bytes()
-            header = b"HAXX\0\x05\0\0" + len(theme).to_bytes(4, "big") + bytes(4)
-            with socket.create_connection((args.host, 4299), timeout=5) as connection:
-                connection.sendall(header + theme)
-            deadline = time.monotonic() + 30
-            while time.monotonic() < deadline:
-                current = reborn_status(args.host)
-                upload = current.get("upload") or {}
-                if upload.get("seq", 0) > initial_seq:
-                    if upload.get("result") != "theme":
-                        raise RuntimeError(f"Reborn theme upload failed: {upload}")
-                    result["reborn_upload"] = upload
-                    result["theme_upload_status"] = {
-                        "payload_sha256": hashlib.sha256(theme).hexdigest(),
-                        "before": {key: initial[key] for key in ("upload", "receive") if key in initial},
-                        "after": {key: current[key] for key in ("upload", "receive") if key in current},
-                    }
-                    result["success"] = True
-                    print(f"Reborn reported theme upload: {upload}", flush=True)
-                    raise ReferenceComplete
-                if process.poll() is not None:
-                    raise RuntimeError("Reborn exited while applying theme")
-                time.sleep(.2)
-            raise RuntimeError("Reborn did not report theme upload completion")
+            send_wiiload(args.host, theme)
+            current = wait_upload_result(args.host, 1, "theme")
+            result["reborn_upload"] = current["upload"]
+            result["theme_upload_status"] = {
+                "payload_sha256": hashlib.sha256(theme).hexdigest(),
+                "before": {key: initial[key] for key in ("upload", "receive") if key in initial},
+                "after": {key: current[key] for key in ("upload", "receive") if key in current},
+            }
+            if args.sd_image:
+                result["app_uploads"] = check_app_uploads(args.host, lambda host: send_reborn_keys(host, b"b"))
+            result["bad_zip_upload"] = check_bad_upload(args.host, 4 if args.sd_image else 2)
+            # Reborn's network error popup can hold the render loop open for 10 seconds.
+            time.sleep(11)
+            result["success"] = True
+            print(f"Reborn reported theme upload: {current['upload']}", flush=True)
+            raise ReferenceComplete
         if args.reborn_transfer_style:
             selected = []
             for style in (b"scroll", b"bounce", b"truncate"):
@@ -626,9 +688,9 @@ def main():
         if args.wiiload_theme:
             before = reborn_status(args.host)
             theme = (ROOT / "tests/fixtures/theme-valid.zip").read_bytes()
-            header = b"HAXX\0\x05\0\0" + len(theme).to_bytes(4, "big") + bytes(4)
-            with socket.create_connection((args.host, 4299), timeout=5) as connection:
-                connection.sendall(header + theme)
+            if before["upload"] is not None:
+                raise RuntimeError(f"expected no completed upload: {before['upload']!r}")
+            send_wiiload(args.host, theme)
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline:
                 content = log.read_text(errors="replace")
@@ -646,14 +708,20 @@ def main():
             saved_theme = profile / "Wii/title/00010001/48424345/data/theme.zip"
             if not saved_theme.is_file() or saved_theme.read_bytes() != theme:
                 raise RuntimeError("received theme archive did not persist intact")
-            after = reborn_status(args.host)
+            after = wait_upload_result(args.host, 1, "theme")
             result["theme_upload_status"] = {
                 "payload_sha256": hashlib.sha256(theme).hexdigest(),
                 "before": {key: before[key] for key in ("upload", "receive") if key in before},
                 "after": {key: after[key] for key in ("upload", "receive") if key in after},
                 "persisted": True,
             }
-            print("Received theme applied without a confirmation prompt", flush=True)
+            if args.sd_image:
+                result["app_uploads"] = check_app_uploads(args.host, send_rust_back)
+            result["bad_zip_upload"] = check_bad_upload(args.host, 4 if args.sd_image else 2)
+            result.setdefault("cases", []).append(
+                {"case": "wiiload-results", "success": True, "result": 0}
+            )
+            print("HBCS reported the persisted theme and rejected ZIP in sequence", flush=True)
         if args.wiiload_eof:
             header = b"HAXX\0\x05\0\x02\0\0\0\x04\0\0\0\0"
             compressed = zlib.compress(b"A" * 4096)

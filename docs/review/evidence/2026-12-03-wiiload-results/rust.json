@@ -1,0 +1,70 @@
+{
+  "dol_sha256": "6e7af5108ddfc4725173d89e8a933b72f5091cd804f9077906fb3f9645716a5f",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_key_transitions": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "theme_upload_status": {
+    "payload_sha256": "69079a286de6852be700cf6e19271218ccb7ee71f366763ea61e28f6ec140d26",
+    "before": {
+      "upload": null,
+      "receive": {
+        "completed": 0,
+        "total": 0
+      }
+    },
+    "after": {
+      "upload": {
+        "seq": 1,
+        "result": "theme",
+        "error": null,
+        "text": "",
+        "ago_ms": 66
+      },
+      "receive": {
+        "completed": 0,
+        "total": 0
+      }
+    },
+    "persisted": true
+  },
+  "app_uploads": {
+    "declined": {
+      "seq": 2,
+      "result": "declined",
+      "error": null,
+      "text": "",
+      "ago_ms": 341
+    },
+    "installed": {
+      "seq": 3,
+      "result": "installed",
+      "error": null,
+      "text": "Demo",
+      "ago_ms": 209
+    }
+  },
+  "bad_zip_upload": {
+    "seq": 4,
+    "result": "error",
+    "error": "bad_zip",
+    "text": "This is not a usable ZIP file",
+    "ago_ms": 18
+  },
+  "cases": [
+    {
+      "case": "wiiload-results",
+      "success": true,
+      "result": 0
+    }
+  ]
+}

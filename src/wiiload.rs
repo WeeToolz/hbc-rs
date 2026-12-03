@@ -317,6 +317,70 @@ pub fn client_deadline_expired(started_at: u64, now: u64, timeout_ticks: u64) ->
     now.wrapping_sub(started_at) >= timeout_ticks
 }
 
+#[cfg(any(target_arch = "powerpc", test))]
+#[derive(Clone, Copy)]
+pub(crate) struct UploadCompletion {
+    seq: u32,
+    at_ms: u64,
+    result: &'static str,
+    error: Option<&'static str>,
+    text: [u8; 95],
+    text_len: usize,
+}
+
+#[cfg(any(target_arch = "powerpc", test))]
+impl UploadCompletion {
+    pub(crate) fn next(
+        previous: Option<Self>,
+        at_ms: u64,
+        result: &'static str,
+        error: Option<&'static str>,
+        text: &str,
+    ) -> Self {
+        let mut sanitized = [0; 95];
+        // Reborn replaces non-printing bytes and JSON delimiters with '?'.
+        let text_len = text
+            .bytes()
+            .take(sanitized.len())
+            .take_while(|&byte| byte != 0)
+            .count();
+        for (output, input) in sanitized.iter_mut().zip(text.bytes().take(text_len)) {
+            *output = match input {
+                b' '..=b'~' if !matches!(input, b'"' | b'\\') => input,
+                _ => b'?',
+            };
+        }
+        Self {
+            seq: previous.map_or(1, |entry| entry.seq.wrapping_add(1).max(1)),
+            at_ms,
+            result,
+            error,
+            text: sanitized,
+            text_len,
+        }
+    }
+
+    fn json(self, now_ms: u64) -> alloc::string::String {
+        let Self {
+            seq,
+            at_ms,
+            result,
+            error,
+            text,
+            text_len,
+        } = self;
+        let text = core::str::from_utf8(&text[..text_len]).expect("upload text is ASCII");
+        let age = now_ms.saturating_sub(at_ms);
+        let error = error.map_or_else(
+            || alloc::string::String::from("null"),
+            |code| alloc::format!("\"{code}\""),
+        );
+        alloc::format!(
+            "{{\"seq\":{seq},\"result\":\"{result}\",\"error\":{error},\"text\":\"{text}\",\"ago_ms\":{age}}}"
+        )
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum ReceiverStatus {
@@ -361,6 +425,7 @@ pub fn stack_high_water_used_bytes(
 
 /// Live HBCS fields that the Rust receiver and system APIs can report.
 /// Storage, startup, and retained-log fields need more production state.
+#[cfg(any(target_arch = "powerpc", test))]
 pub(crate) struct RebornStatusSnapshot<'a> {
     pub version: &'a str,
     pub network: &'a str,
@@ -386,10 +451,11 @@ pub(crate) struct RebornStatusSnapshot<'a> {
     pub log: Option<crate::netlog::Target>,
     pub lastlog: Option<crate::lastlog::Status>,
     pub crash: Option<alloc::string::String>,
+    pub upload: Option<(UploadCompletion, u64)>,
 }
 
 /// Build the Reborn HBCS JSON from a production status snapshot.
-#[cfg_attr(not(target_arch = "powerpc"), allow(dead_code))]
+#[cfg(any(target_arch = "powerpc", test))]
 pub(crate) fn reborn_status_json(snapshot: RebornStatusSnapshot<'_>) -> alloc::string::String {
     let RebornStatusSnapshot {
         version,
@@ -416,6 +482,7 @@ pub(crate) fn reborn_status_json(snapshot: RebornStatusSnapshot<'_>) -> alloc::s
         log,
         lastlog,
         crash,
+        upload,
     } = snapshot;
     let [ip_a, ip_b, ip_c, ip_d] = ip;
     let ip = alloc::format!("\"{ip_a}.{ip_b}.{ip_c}.{ip_d}\"");
@@ -435,6 +502,10 @@ pub(crate) fn reborn_status_json(snapshot: RebornStatusSnapshot<'_>) -> alloc::s
         |entry| alloc::format!("{{\"why\":\"{}\",\"bytes\":{}}}", entry.why, entry.bytes),
     );
     let crash = crash.unwrap_or_else(|| alloc::string::String::from("null"));
+    let upload = upload.map_or_else(
+        || alloc::string::String::from("null"),
+        |(entry, now_ms)| entry.json(now_ms),
+    );
     let mut inserted = alloc::string::String::from("[");
     let mut first_inserted = true;
     for (index, volume) in crate::platform::storage::VOLUMES.iter().enumerate() {
@@ -451,10 +522,11 @@ pub(crate) fn reborn_status_json(snapshot: RebornStatusSnapshot<'_>) -> alloc::s
     }
     inserted.push(']');
     alloc::format!(
-        "{{\"version\":\"{version}\",\"proto\":6,\"ios\":{ios},\"ios_revision\":{ios_revision},\"ahbprot\":{ahbprot},\"arena1_free\":{arena1_free},\"arena2_free\":{arena2_free},\"heap_free\":{heap_free},\"tcp_stack_used\":{tcp_stack_used},\"tcp_stack_size\":{tcp_stack_size},\"init_ms\":{init_ms},\"scan_ms\":{scan_ms},\"ip\":{ip},\"net_starts\":{net_starts},\"apps\":{apps},\"device\":{device},\"inserted\":{inserted},\"log\":{log},\"lastlog\":{lastlog},\"crash\":{crash},\"network\":\"{network}\",\"receive\":{{\"completed\":{completed},\"total\":{total}}},\"transfer_style\":\"{transfer_style}\",\"time\":{time}}}"
+        "{{\"version\":\"{version}\",\"proto\":6,\"ios\":{ios},\"ios_revision\":{ios_revision},\"ahbprot\":{ahbprot},\"arena1_free\":{arena1_free},\"arena2_free\":{arena2_free},\"heap_free\":{heap_free},\"tcp_stack_used\":{tcp_stack_used},\"tcp_stack_size\":{tcp_stack_size},\"init_ms\":{init_ms},\"scan_ms\":{scan_ms},\"ip\":{ip},\"net_starts\":{net_starts},\"apps\":{apps},\"device\":{device},\"inserted\":{inserted},\"log\":{log},\"lastlog\":{lastlog},\"crash\":{crash},\"upload\":{upload},\"network\":\"{network}\",\"receive\":{{\"completed\":{completed},\"total\":{total}}},\"transfer_style\":\"{transfer_style}\",\"time\":{time}}}"
     )
 }
 
+#[cfg(any(target_arch = "powerpc", test))]
 fn status_device_name(volume: crate::platform::storage::Volume) -> &'static str {
     use crate::platform::storage::Volume;
     match volume {
@@ -897,8 +969,9 @@ mod tests {
                     bytes: 5,
                 }),
                 crash: Some(String::from("{\"kind\":\"fatal\"}")),
+                upload: None,
             }),
-            r#"{"version":"1.2.3","proto":6,"ios":58,"ios_revision":6432,"ahbprot":true,"arena1_free":4096,"arena2_free":8192,"heap_free":1024,"tcp_stack_used":736,"tcp_stack_size":32768,"init_ms":2510,"scan_ms":82,"ip":"192.168.1.20","net_starts":2,"apps":17,"device":"usb2","inserted":["sd","usb2"],"log":"192.168.1.82:4405","lastlog":{"why":"fatal","bytes":5},"crash":{"kind":"fatal"},"network":"receiving","receive":{"completed":31,"total":64},"transfer_style":"scroll","time":1790100000}"#
+            r#"{"version":"1.2.3","proto":6,"ios":58,"ios_revision":6432,"ahbprot":true,"arena1_free":4096,"arena2_free":8192,"heap_free":1024,"tcp_stack_used":736,"tcp_stack_size":32768,"init_ms":2510,"scan_ms":82,"ip":"192.168.1.20","net_starts":2,"apps":17,"device":"usb2","inserted":["sd","usb2"],"log":"192.168.1.82:4405","lastlog":{"why":"fatal","bytes":5},"crash":{"kind":"fatal"},"upload":null,"network":"receiving","receive":{"completed":31,"total":64},"transfer_style":"scroll","time":1790100000}"#
         );
         assert_eq!(
             reborn_status_json(RebornStatusSnapshot {
@@ -926,8 +999,24 @@ mod tests {
                 log: None,
                 lastlog: None,
                 crash: None,
+                upload: None,
             }),
-            r#"{"version":"1.2.3","proto":6,"ios":0,"ios_revision":0,"ahbprot":false,"arena1_free":0,"arena2_free":0,"heap_free":0,"tcp_stack_used":0,"tcp_stack_size":0,"init_ms":0,"scan_ms":0,"ip":"0.0.0.0","net_starts":0,"apps":0,"device":null,"inserted":[],"log":null,"lastlog":null,"crash":null,"network":"network_unavailable","receive":{"completed":0,"total":0},"transfer_style":"none","time":0}"#
+            r#"{"version":"1.2.3","proto":6,"ios":0,"ios_revision":0,"ahbprot":false,"arena1_free":0,"arena2_free":0,"heap_free":0,"tcp_stack_used":0,"tcp_stack_size":0,"init_ms":0,"scan_ms":0,"ip":"0.0.0.0","net_starts":0,"apps":0,"device":null,"inserted":[],"log":null,"lastlog":null,"crash":null,"upload":null,"network":"network_unavailable","receive":{"completed":0,"total":0},"transfer_style":"none","time":0}"#
+        );
+    }
+
+    #[test]
+    fn reborn_upload_result_counts_completions_and_sanitizes_text() {
+        let theme = UploadCompletion::next(None, 100, "theme", None, "");
+        assert_eq!(
+            theme.json(117),
+            r#"{"seq":1,"result":"theme","error":null,"text":"","ago_ms":17}"#
+        );
+        let failure =
+            UploadCompletion::next(Some(theme), 125, "error", Some("bad_zip"), "bad\"\\\né");
+        assert_eq!(
+            failure.json(130),
+            r#"{"seq":2,"result":"error","error":"bad_zip","text":"bad?????","ago_ms":5}"#
         );
     }
 

@@ -26,12 +26,15 @@ or protocol with Reborn, test both behaviors.
    through HBCK, and it verified canceling an active transfer with HOME.
    Actual speaker output and timing still need a Wii. See
    [the speaker run record](evidence/2026-12-03-speaker-hbck/README.md).
-3. **Report completed Wiiload uploads through HBCS.** The matched theme
-   upload showed that C publishes a sequence, result, error, text, and age.
-   Rust applied and saved the same theme with no HBCS upload result field.
-   Add the completion record, then check sequence changes, error and
-   decline results, and HBCA expiry and one-time use through the receiver. Use a valid
-   retained log and crash record to compare positive HBCL/HBCS replies, then
+3. **Finish the Wiiload and developer protocol comparison.** HBCS now
+   reports the sequence, result, error, text, and age for completed
+   uploads. [Matched Dolphin runs](evidence/2026-12-03-wiiload-results/README.md)
+   cover themes, decline, install with HBCA Yes, and bad ZIPs. Compare
+   executable handoff, failures before payload delivery, and HBCA expiry
+   and one-time use through the receiver. C accepts HBCK Back in the ZIP
+   confirmation. Rust uses HBCI there. Check HBCK routing outside HOME.
+   Use a valid retained log and crash record to compare positive HBCL/HBCS
+   replies, then
    verify legacy HBCC clear and the separate Rust command. Check HBCN launch
    and return with the existing runner. Change only fields or behavior that
    differ in a matched run. See `HBC-DEVNET-STATUS-01`,
