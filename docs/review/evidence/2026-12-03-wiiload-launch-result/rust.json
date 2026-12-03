@@ -1,0 +1,21 @@
+{
+  "dol_sha256": "3aa00fde8bdb5084892e48e09d6c3aa19b3a0ded58b0e00f2b3741905639f707",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_key_transitions": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "wiiload_no_args_result": {
+    "upload": null,
+    "child_started": true,
+    "payload_sha256": "6297039945b1c1bdd145966a963878b9970e6d56ad10020f7bcf6b5762932245"
+  }
+}

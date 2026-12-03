@@ -29,9 +29,11 @@ or protocol with Reborn, test both behaviors.
 3. **Finish the Wiiload and developer protocol comparison.** HBCS now
    reports the sequence, result, error, text, and age for completed
    uploads. [Matched Dolphin runs](evidence/2026-12-03-wiiload-results/README.md)
-   cover themes, decline, install with HBCA Yes, and bad ZIPs. Compare
-   successful executable handoff reporting and HBCA expiry and one-time use
-   through the receiver. The [zero-argument launch comparison](evidence/2026-12-03-wiiload-no-args/README.md)
+   cover themes, decline, install with HBCA Yes, and bad ZIPs. The
+   [executable handoff run](evidence/2026-12-03-wiiload-launch-result/README.md)
+   confirms Rust records the launch before it closes the listener. C and
+   Rust both close the listener before the TCP poll captures the result.
+   Check HBCA expiry and one-time use through the receiver. The [zero-argument launch comparison](evidence/2026-12-03-wiiload-no-args/README.md)
    verifies that C and revised Rust both start the child when the upload has
    no arguments. The [receive failure comparison](evidence/2026-12-03-wiiload-receive-results/README.md)
    covers an interrupted body and invalid zlib data after a valid header.

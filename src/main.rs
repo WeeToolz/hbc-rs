@@ -325,7 +325,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                         image.plan,
                         image.arguments,
                         ios_policy,
-                        "Could not prepare this application to run.",
+                        ExecutableOrigin::Storage,
                     ) {
                         startup
                             .runtime_mut()
@@ -659,13 +659,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                             plan,
                             payload.args,
                             hbc_rs::loader::ios_launch_policy(false),
-                            "Could not prepare the received application.",
+                            ExecutableOrigin::Wiiload,
                         ) {
-                            hbc_rs::platform::wiiload::record_upload_result(
-                                "error",
-                                Some("not_wii_app"),
-                                &notice,
-                            );
                             startup.runtime_mut().show_notice(&notice);
                         }
                     }
@@ -2004,14 +1999,24 @@ fn start_wiiload_install(
 }
 
 #[cfg(target_arch = "powerpc")]
+#[derive(Clone, Copy)]
+enum ExecutableOrigin {
+    Storage,
+    Wiiload,
+}
+
+#[cfg(target_arch = "powerpc")]
 fn transfer_executable(
     startup: &mut hbc_rs::platform::startup::WiiStartup,
     bytes: hbc_rs::loader::LaunchSource,
     plan: hbc_rs::loader::LoadPlan,
     arguments: Vec<u8>,
     ios_policy: hbc_rs::loader::IosLaunchPolicy,
-    prepare_error: &str,
+    origin: ExecutableOrigin,
 ) -> Result<(), String> {
+    use hbc_rs::platform::wiiload;
+
+    let remote = matches!(origin, ExecutableOrigin::Wiiload);
     ogc_system::report(format_args!("HBC: staging executable in MEM2\n"));
     let launch = hbc_rs::loader::stage_launch(
         bytes,
@@ -2019,17 +2024,38 @@ fn transfer_executable(
         arguments,
         hbc_rs::platform::startup::EXECUTABLE_MEMORY.clone(),
     )
-    .map_err(|error| format!("{prepare_error} Loader error: {error:?}."))?;
+    .map_err(|error| {
+        let prepare_error = match origin {
+            ExecutableOrigin::Storage => "Could not prepare this application to run.",
+            ExecutableOrigin::Wiiload => "Could not prepare the received application.",
+        };
+        let message = format!("{prepare_error} Loader error: {error:?}.");
+        if remote {
+            wiiload::record_upload_result("error", Some("not_wii_app"), &message);
+        }
+        message
+    })?;
     ogc_system::report(format_args!(
         "HBC: saving settings before executable launch\n"
     ));
     if let Err(error) = prepare_settings_for_exit(startup) {
-        return Err(format!(
-            "Could not save settings. Application launch stopped: {error:?}."
-        ));
+        let message = format!("Could not save settings. Application launch stopped: {error:?}.");
+        if remote {
+            wiiload::record_upload_result("error", Some("not_wii_app"), &message);
+        }
+        return Err(message);
     }
-    prepare_services_for_handoff(startup, hbc_rs::platform::lifecycle::Handoff::Application)
-        .map_err(|error| format!("{error}. Application launch stopped."))?;
+    // Reborn publishes the accepted executable before it stops the listener.
+    let upload_sequence = remote.then(wiiload::record_upload_launch);
+    if let Err(error) =
+        prepare_services_for_handoff(startup, hbc_rs::platform::lifecycle::Handoff::Application)
+    {
+        let message = format!("{error}. Application launch stopped.");
+        if let Some(sequence) = upload_sequence {
+            wiiload::record_upload_launch_failure(sequence, &message);
+        }
+        return Err(message);
+    }
     ogc_system::report(format_args!("HBC: transferring executable control\n"));
     hbc_rs::platform::video::shutdown();
     unsafe { hbc_rs::loader::transfer_control(launch, ios_policy) }

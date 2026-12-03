@@ -123,19 +123,20 @@ impl Shared {
         completion
     }
 
-    fn record_upload_result(&self, result: &'static str, error: Option<&'static str>, text: &str) {
+    fn record_upload_result(
+        &self,
+        result: &'static str,
+        error: Option<&'static str>,
+        text: &str,
+    ) -> u32 {
         let now = remote_now_ms();
         let irq = ogc_irq::irq_disable();
         // SAFETY: Both the worker and main loop mask IRQs for the full update.
         let completion = unsafe { &mut *self.upload_completion.get() };
-        *completion = Some(UploadCompletion::next(
-            *completion,
-            now,
-            result,
-            error,
-            text,
-        ));
+        let next = UploadCompletion::next(*completion, now, result, error, text);
+        *completion = Some(next);
         ogc_irq::irq_restore(irq);
+        next.sequence()
     }
 
     fn set_upload_metadata(&self, metadata: RebornUploadMetadata) {
@@ -165,6 +166,23 @@ static SHARED: Shared = Shared::new();
 /// Publish the final result of a Wiiload operation from the main loop.
 pub fn record_upload_result(result: &'static str, error: Option<&'static str>, text: &str) {
     SHARED.record_upload_result(result, error, text);
+}
+
+pub fn record_upload_launch() -> u32 {
+    let sequence = SHARED.record_upload_result("launched", None, "");
+    ogc_system::report(format_args!(
+        "HBC: Wiiload upload result {sequence}: launched\n"
+    ));
+    sequence
+}
+
+pub fn record_upload_launch_failure(sequence: u32, text: &str) {
+    let now = remote_now_ms();
+    let irq = ogc_irq::irq_disable();
+    // SAFETY: The completion record is only accessed with IRQs masked.
+    let completion = unsafe { &mut *SHARED.upload_completion.get() };
+    *completion = completion.map(|entry| entry.launch_failed(sequence, now, text));
+    ogc_irq::irq_restore(irq);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -330,6 +330,20 @@ pub(crate) struct UploadCompletion {
 
 #[cfg(any(target_arch = "powerpc", test))]
 impl UploadCompletion {
+    pub(crate) fn sequence(self) -> u32 {
+        self.seq
+    }
+
+    pub(crate) fn launch_failed(self, sequence: u32, at_ms: u64, text: &str) -> Self {
+        if self.seq != sequence || self.result != "launched" {
+            return self;
+        }
+        Self {
+            seq: self.seq,
+            ..Self::next(None, at_ms, "error", Some("not_wii_app"), text)
+        }
+    }
+
     pub(crate) fn next(
         previous: Option<Self>,
         at_ms: u64,
@@ -1017,6 +1031,21 @@ mod tests {
         assert_eq!(
             failure.json(130),
             r#"{"seq":2,"result":"error","error":"bad_zip","text":"bad?????","ago_ms":5}"#
+        );
+        let launch = UploadCompletion::next(Some(failure), 130, "launched", None, "");
+        assert_eq!(
+            launch.json(135),
+            r#"{"seq":3,"result":"launched","error":null,"text":"","ago_ms":5}"#
+        );
+        assert_eq!(
+            launch
+                .launch_failed(launch.sequence(), 135, "cleanup failed")
+                .json(140),
+            r#"{"seq":3,"result":"error","error":"not_wii_app","text":"cleanup failed","ago_ms":5}"#
+        );
+        assert_eq!(
+            failure.launch_failed(launch.sequence(), 135, "").json(140),
+            failure.json(140)
         );
     }
 
