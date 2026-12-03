@@ -779,21 +779,11 @@ impl WiiStartup {
         #[cfg(feature = "startup-diagnostics")]
         super::diagnostics::mark("BOOTMII TITLE CHECK");
         let bootmii_available = bootmii_ios_available();
-        // Match C startup ordering for NAND theme reads: title/NAND discovery
-        // and the initial theme file read precede WPAD setup.
-        let input_error = input::initialize(view_width, view_height).err();
-
         let preference = loaded_settings.device;
         let mut runtime = AppRuntime::new(Vec::new());
         runtime.set_settings_persistence_enabled(settings_persistence_enabled);
         if let Some(message) = settings_error {
             runtime.show_notice_with_kind(&message, crate::app::NoticeKind::Warning);
-        }
-        if input_error.is_some() {
-            runtime.show_notice_with_kind(
-                "Could not start Wii Remote services. GameCube controller input remains available.",
-                crate::app::NoticeKind::Warning,
-            );
         }
         runtime.set_widescreen(widescreen);
         #[cfg(feature = "startup-diagnostics")]
@@ -832,6 +822,14 @@ impl WiiStartup {
         super::diagnostics::mark("THEME TEXTURES READY");
         if let Some(theme) = loaded_theme {
             runtime.apply_theme(theme);
+        }
+        // Reborn finishes theme_init before controls_init. Keep both the NAND
+        // read and texture decoding ahead of Wii Remote initialization.
+        if input::initialize(view_width, view_height).is_err() {
+            runtime.show_notice_with_kind(
+                "Could not start Wii Remote services. GameCube controller input remains available.",
+                crate::app::NoticeKind::Warning,
+            );
         }
         runtime.set_bootmii_available(bootmii_available);
 

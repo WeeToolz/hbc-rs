@@ -1,0 +1,63 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser"
+    },
+    {
+      "name": "app-details"
+    },
+    {
+      "name": "app-after-load",
+      "screenshot": "browser.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/tmp/hbc-theme-order-h0uhga_n/hbc-rs",
+      "path": "sd:/apps/hbc-rs/boot.dol",
+      "bytes": 2615264,
+      "sha256": "32dfe61f5a703defab87d2fb68b2d47d7659a086b9dfe2b2030f675998df06ba"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-pymhgh9_/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-pymhgh9_",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc000000001a000000000000000000000000",
+  "startup_stack": {
+    "runtime_entry": "0x80158968",
+    "address": "0x817ffff0",
+    "back_chain": 0
+  },
+  "system_init": {
+    "entry": "0x80111cc0",
+    "return_address": "0x8010e86c",
+    "returned": true
+  },
+  "dolphin_exit_code": 0
+}

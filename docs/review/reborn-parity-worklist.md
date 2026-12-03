@@ -42,6 +42,27 @@ or protocol with Reborn, test both behaviors.
    See `HBC-UI-01`, `HBC-DEVNET-STYLE-01`, and
    `HBC-WIILOAD-THEME-01`.
 
+## Startup source comparison
+
+- **Theme and Wii Remote order.** Reborn `main_pre` calls `theme_init`
+  before `controls_init`. The theme call reads the archive and decodes
+  installed and fallback textures. Rust now completes the same theme work
+  before `input::initialize` in `WiiStartup::initialize`.
+- **First frame and storage.** Reborn starts its app entry worker before
+  theme initialization. Rust creates a storage worker during startup and
+  gives it time to run after the first framebuffer is queued. Keep that
+  separation while measuring physical startup and first usable input.
+- **DOL entry.** Reborn's WiiPAX bootstrap relocates itself to MEM2 and sets
+  up CPU state before it enters the channel. Rust uses the shared SDK DOL
+  entry, keeps the loader's address mappings, and shelters its argument
+  buffer before it clears BSS. The earlier stack fix addresses a confirmed
+  invalid store. The remaining entry differences require a checkpoint on
+  the Wii before they can explain the black screen.
+- **Audio.** Reborn explicitly stops audio DMA and clears its callback
+  before video setup. Rust initializes DSP through the shared system
+  runtime and does not start audio playback during HBC startup. Compare
+  ownership and cleanup when adding the Wii Remote sound checks.
+
 ## Work that needs Wii evidence
 
 - **SD startup.** Both Rust DOLs return from system initialization and draw
