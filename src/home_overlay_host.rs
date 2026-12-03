@@ -8,6 +8,18 @@ use crate::home_overlay_app::{
 };
 use crate::platform::input::InputFrame;
 
+/// Restore the saved display after the overlay loop, including on failure.
+pub fn finish_overlay<T>(
+    result: Result<T, alloc::string::String>,
+    restore: impl FnOnce() -> Result<(), alloc::string::String>,
+) -> Result<T, alloc::string::String> {
+    match (result, restore()) {
+        (Ok(value), Ok(())) => Ok(value),
+        (Err(error), Ok(())) | (Ok(_), Err(error)) => Err(error),
+        (Err(error), Err(restore_error)) => Err(alloc::format!("{error} {restore_error}")),
+    }
+}
+
 /// A host must freeze/copy the displayed frame before allowing any overlay
 /// painting. A failed presentation must not mark an operation successful.
 pub trait OverlayHost {
@@ -143,6 +155,17 @@ impl HomeOverlaySession {
 mod tests {
     use super::*;
     use crate::home_overlay_app::Key;
+
+    #[test]
+    fn restores_display_after_overlay_failure_and_reports_both_errors() {
+        let mut restored = false;
+        let result: Result<(), _> = finish_overlay(Err("input failed".into()), || {
+            restored = true;
+            Err("restore failed".into())
+        });
+        assert!(restored);
+        assert_eq!(result.unwrap_err(), "input failed restore failed");
+    }
 
     #[test]
     fn state_is_closed_by_default() {

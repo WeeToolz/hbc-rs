@@ -2230,11 +2230,10 @@ fn run_home_overlay(
         }
         Ok(action)
     })();
-    let result = result.and_then(|action| {
+    let result = hbc_rs::home_overlay_host::finish_overlay(result, || {
         video
             .restore_display(&snapshot)
-            .map_err(|error| format!("Could not restore the browser: {error:?}."))?;
-        Ok(action)
+            .map_err(|error| format!("Could not restore the browser: {error:?}."))
     });
     ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=0\n"));
     result
