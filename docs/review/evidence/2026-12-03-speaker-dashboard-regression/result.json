@@ -1,0 +1,118 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-speaker-test.dol",
+  "sha256": "6bb87e14d9a98005a5b43d9744a747152fbf5986f3a4a005fc70c268b52eaa66",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "verified join, discovery, dashboard close, and restored HOME frame",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/browser-before-home.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/home-open.png"
+    },
+    {
+      "name": "controller-dashboard-open",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/controller-dashboard-open.png"
+    },
+    {
+      "name": "controller-dashboard-joined",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/controller-dashboard-joined.png"
+    },
+    {
+      "name": "controller-dashboard-discovery",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/controller-dashboard-discovery.png"
+    },
+    {
+      "name": "controller-dashboard-closed",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/controller-dashboard-closed.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/browser-after-home.png"
+    },
+    {
+      "name": "home-hbc-actions",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/home-hbc-actions.png"
+    },
+    {
+      "name": "about",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-dashboard-regression/about.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-id56yab0",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-speaker-test.dol",
+    "-C",
+    "Dolphin.Core.SIDevice0=0",
+    "-C",
+    "Dolphin.Core.SIDevice2=6",
+    "-C",
+    "SYSCONF.IPL.AR=False"
+  ],
+  "load_focus_left": false,
+  "home_frame_sha256": "e5cad73573083fc3df4199b94662a64e3981e90824a89886c894641375ebe500",
+  "controller_dashboard": [
+    {
+      "name": "controller_dashboard",
+      "open": "1",
+      "wired": "4",
+      "wireless": "0"
+    },
+    {
+      "name": "controller_dashboard",
+      "open": "1",
+      "wired": "4",
+      "wireless": "1"
+    },
+    {
+      "name": "controller_dashboard",
+      "open": "0",
+      "wired": "4",
+      "wireless": "1"
+    }
+  ],
+  "controller_discovery": {
+    "name": "controller_discovery",
+    "accepted": "1"
+  },
+  "dolphin_exit_code": 0,
+  "dolphin_version": "2609a"
+}

@@ -3,7 +3,22 @@
 //!
 //! A launched application must opt in and provide an `OverlayHost`; HBC cannot
 //! draw into an unrelated application's display after transferring control.
-use crate::home_overlay::{OperationResult, OverlayControl, OverlayError, Request};
+use crate::{
+    home_overlay::{OperationResult, OverlayControl, OverlayError, Request},
+    remote_speaker::{Sound, TestFormat},
+};
+
+const SOUNDS: [Sound; 3] = [
+    Sound::Tune(TestFormat::Adpcm),
+    Sound::Tune(TestFormat::Pcm),
+    Sound::Wav,
+];
+const REMOTES: [&str; 4] = [
+    "Test Wii Remote 1",
+    "Test Wii Remote 2",
+    "Test Wii Remote 3",
+    "Test Wii Remote 4",
+];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Key {
@@ -44,6 +59,7 @@ pub enum Page {
     Dev,
     Exit,
     WiiMote,
+    SpeakerTest,
     Hbc,
 }
 
@@ -126,6 +142,9 @@ pub struct AppHomeOverlay {
     capabilities: Capabilities,
     slots: [Option<Slot>; 2],
     hbc_bootmii: Option<bool>,
+    remotes: [bool; 4],
+    test_channel: u8,
+    speaker_status: &'static str,
 }
 
 impl Default for AppHomeOverlay {
@@ -138,6 +157,9 @@ impl Default for AppHomeOverlay {
             confirm: None,
             capabilities: Capabilities::default(),
             hbc_bootmii: None,
+            remotes: [false; 4],
+            test_channel: 0,
+            speaker_status: "",
             slots: [
                 None,
                 Some(Slot {
@@ -213,7 +235,11 @@ impl AppHomeOverlay {
     pub fn count(&self) -> usize {
         match self.page {
             Page::Strip => 5,
-            Page::Dev | Page::WiiMote => 2,
+            Page::Dev => 2,
+            Page::WiiMote => {
+                WM_LABELS.len() + usize::from(self.hbc_bootmii.is_some()) * REMOTES.len()
+            }
+            Page::SpeakerTest => SOUNDS.len(),
             Page::Exit => EXIT_REQUESTS.len(),
             Page::Hbc => HBC_REQUESTS.len(),
         }
@@ -239,8 +265,14 @@ impl AppHomeOverlay {
             Page::WiiMote => match index {
                 0 => self.capabilities.can_find_remotes,
                 1 => self.capabilities.can_disconnect_remotes,
-                _ => false,
+                _ => {
+                    self.hbc_bootmii.is_some()
+                        && self.remotes.get(index - WM_LABELS.len()) == Some(&true)
+                }
             },
+            Page::SpeakerTest => {
+                index < SOUNDS.len() && self.remotes[usize::from(self.test_channel)]
+            }
         }
     }
 
@@ -271,7 +303,16 @@ impl AppHomeOverlay {
             Page::Dev => DEV_LABELS.get(index).copied().unwrap_or(""),
             Page::Exit => EXIT_LABELS.get(index).copied().unwrap_or(""),
             Page::Hbc => HBC_LABELS.get(index).copied().unwrap_or(""),
-            Page::WiiMote => WM_LABELS.get(index).copied().unwrap_or(""),
+            Page::WiiMote => WM_LABELS
+                .iter()
+                .chain(&REMOTES)
+                .nth(index)
+                .copied()
+                .unwrap_or(""),
+            Page::SpeakerTest => ["1  ADPCM", "2  PCM", "Play speaker.wav"]
+                .get(index)
+                .copied()
+                .unwrap_or(""),
         }
     }
 
@@ -313,7 +354,55 @@ impl AppHomeOverlay {
             Page::Hbc => HBC_REQUESTS.get(self.selected).copied(),
             Page::Exit => EXIT_REQUESTS.get(self.selected).copied(),
             Page::WiiMote => WM_REQUESTS.get(self.selected).copied(),
+            Page::SpeakerTest => Some(Request::TestSpeaker(
+                self.test_channel,
+                SOUNDS[self.selected],
+            )),
         }
+    }
+
+    pub fn set_remotes(&mut self, remotes: [bool; 4]) {
+        if self.remotes != remotes {
+            self.remotes = remotes;
+            self.reselect_enabled();
+        }
+    }
+
+    pub fn speaker_channel(&self) -> Option<u8> {
+        (self.page == Page::SpeakerTest && self.is_open()).then_some(self.test_channel)
+    }
+
+    pub fn set_speaker_status(&mut self, message: &'static str) {
+        self.speaker_status = message;
+    }
+
+    pub fn test_sound(&mut self, sound: Sound) -> Result<FrameAction, OverlayError> {
+        if let Some(channel) = self.speaker_channel()
+            && self.remotes[usize::from(channel)]
+        {
+            return self
+                .control
+                .request(Request::TestSpeaker(channel, sound))
+                .map(FrameAction::Perform);
+        }
+        Ok(FrameAction::None)
+    }
+
+    pub fn focus_speaker_button(&mut self, width: usize, height: usize, x: i16, y: i16) -> bool {
+        if self.page != Page::SpeakerTest {
+            return false;
+        }
+        if let Ok((px, py)) = self.popup_geometry(width, height)
+            && let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y))
+            && (px + 8..px + 280).contains(&x)
+            && let Some(row) = y.checked_sub(py + 27)
+            && row % 27 < 24
+            && self.enabled(row / 27)
+        {
+            self.selected = row / 27;
+            return true;
+        }
+        false
     }
 
     pub fn tick(
@@ -340,7 +429,11 @@ impl AppHomeOverlay {
             }
             Some(Key::Back) => {
                 self.confirm = None;
-                if self.page == Page::Strip {
+                if self.page == Page::SpeakerTest {
+                    self.page = Page::WiiMote;
+                    self.selected = WM_LABELS.len() + usize::from(self.test_channel);
+                    self.reselect_enabled();
+                } else if self.page == Page::Strip {
                     self.control.close()?;
                 } else {
                     self.selected = match self.page {
@@ -348,7 +441,7 @@ impl AppHomeOverlay {
                         Page::Hbc => 1,
                         Page::Exit => 2,
                         Page::WiiMote => 4,
-                        Page::Strip => unreachable!(),
+                        Page::Strip | Page::SpeakerTest => unreachable!(),
                     };
                     self.page = Page::Strip;
                 }
@@ -374,6 +467,13 @@ impl AppHomeOverlay {
                         self.reselect_enabled();
                         return Ok(FrameAction::None);
                     }
+                }
+                if self.page == Page::WiiMote && self.selected >= WM_LABELS.len() {
+                    self.test_channel = (self.selected - WM_LABELS.len()) as u8;
+                    self.page = Page::SpeakerTest;
+                    self.selected = 0;
+                    self.speaker_status = "";
+                    return Ok(FrameAction::None);
                 }
                 if let Some(request) = self.request_for_selection() {
                     if matches!(
@@ -422,11 +522,20 @@ impl AppHomeOverlay {
         Ok((16, height - 76, (width - 32 - 4 * 6) / 5))
     }
 
+    fn panel_height(&self) -> usize {
+        28 + self.count() * 27
+            + if self.page == Page::SpeakerTest {
+                22
+            } else {
+                0
+            }
+    }
+
     fn popup_geometry(&self, width: usize, height: usize) -> Result<(usize, usize), DrawError> {
         if width < 320 || height < 240 {
             return Err(DrawError::InvalidBuffer);
         }
-        let panel_height = 28 + self.count() * 27;
+        let panel_height = self.panel_height();
         let strip_top = height - 76;
         Ok((
             (width - 288) / 2,
@@ -464,6 +573,12 @@ impl AppHomeOverlay {
                 Page::Hbc => "The Homebrew Channel",
                 Page::Exit => "Exit",
                 Page::WiiMote => "WiiMote",
+                Page::SpeakerTest => [
+                    "Wii Remote 1 Test",
+                    "Wii Remote 2 Test",
+                    "Wii Remote 3 Test",
+                    "Wii Remote 4 Test",
+                ][usize::from(self.test_channel)],
                 Page::Strip => "",
             };
             text.draw_text(title, x + 12, y + 5, false);
@@ -474,6 +589,14 @@ impl AppHomeOverlay {
                     y + 31 + index * 27,
                     index == self.selected && self.enabled(index),
                 );
+            }
+            if self.page == Page::SpeakerTest {
+                let status = if self.remotes[usize::from(self.test_channel)] {
+                    self.speaker_status
+                } else {
+                    "Wii Remote disconnected"
+                };
+                text.draw_text(status, x + 16, y + 31 + self.count() * 27, false);
             }
         }
     }
@@ -549,7 +672,7 @@ impl AppHomeOverlay {
         }
         if self.page != Page::Strip {
             let (px, py) = self.popup_geometry(width, height)?;
-            let ph = 28 + self.count() * 27;
+            let ph = self.panel_height();
             visit(RectSpec {
                 x: px,
                 y: py,
@@ -611,6 +734,39 @@ mod tests {
         ui.tick(Some(Key::Home), true).unwrap();
         ui.tick(None, false).unwrap();
     }
+    #[test]
+    fn speaker_page_routes_actions_to_the_selected_connected_remote() {
+        let mut ui = AppHomeOverlay::default();
+        ui.configure_hbc(false);
+        ui.set_remotes([false, false, true, false]);
+        open(&mut ui);
+        for key in [Key::Right, Key::Right, Key::Confirm, Key::Up, Key::Confirm] {
+            assert_eq!(ui.tick(Some(key), false), Ok(FrameAction::None));
+        }
+        assert_eq!(ui.speaker_channel(), Some(2));
+        let mut queue = crate::reborn_keys::KeyQueue::new();
+        queue.push(b"12w");
+        for sound in SOUNDS {
+            let shortcut = queue.pop().and_then(Sound::from_hbck).unwrap();
+            assert_eq!(shortcut, sound);
+            let request = Request::TestSpeaker(2, sound);
+            assert_eq!(ui.test_sound(shortcut), Ok(FrameAction::Perform(request)));
+            ui.complete(request, OperationResult::Succeeded).unwrap();
+        }
+        ui.tick(Some(Key::Down), false).unwrap();
+        let request = Request::TestSpeaker(2, Sound::Tune(TestFormat::Pcm));
+        assert_eq!(
+            ui.tick(Some(Key::Confirm), false),
+            Ok(FrameAction::Perform(request))
+        );
+        ui.complete(request, OperationResult::Succeeded).unwrap();
+        ui.set_remotes([false; 4]);
+        assert_eq!(ui.test_sound(Sound::Wav), Ok(FrameAction::None));
+        ui.tick(Some(Key::Home), false).unwrap();
+        assert_eq!(ui.speaker_channel(), None);
+        assert_eq!(ui.test_sound(Sound::Wav), Ok(FrameAction::None));
+    }
+
     #[test]
     fn hbc_slot_reuses_shared_navigation_and_closes_for_hbc_actions() {
         for bootmii in [false, true] {

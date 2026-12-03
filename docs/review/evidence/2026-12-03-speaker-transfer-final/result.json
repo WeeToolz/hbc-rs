@@ -1,0 +1,107 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-speaker-test.dol",
+  "sha256": "6bb87e14d9a98005a5b43d9744a747152fbf5986f3a4a005fc70c268b52eaa66",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "verified by guest submissions, Bluetooth transfer counters, HOME close event, and screenshot review",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-transfer-final/browser-before-home.png"
+    },
+    {
+      "name": "speaker-test-open",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-transfer-final/speaker-test-open.png"
+    },
+    {
+      "name": "speaker-test-complete",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-transfer-final/speaker-test-complete.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-03-speaker-transfer-final/browser-after-home.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ],
+    "speaker_wav_sha256": "831fc0905e437dcaf1cd170d88600343c20f59092ab5aa28839242f6516fec8c"
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-sk2zjmtb",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-speaker-test.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False"
+  ],
+  "load_focus_left": false,
+  "speaker_submissions": [
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "adpcm",
+      "submitted": "1"
+    },
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "pcm",
+      "submitted": "1"
+    },
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "wav",
+      "submitted": "1"
+    }
+  ],
+  "speaker_transfers": [
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "adpcm"
+    },
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "pcm"
+    },
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "wav"
+    }
+  ],
+  "dolphin_exit_code": 0,
+  "dolphin_version": "2609a"
+}

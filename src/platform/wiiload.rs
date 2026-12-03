@@ -278,16 +278,14 @@ pub fn merge_reborn_keys(
     pacer: &mut crate::reborn_keys::KeyPacer,
     overlay_open: bool,
     frame: &mut crate::platform::input::InputFrame,
-) {
-    let Some(Some(key)) = with_reborn_keys(|queue| pacer.next(queue, overlay_open)) else {
-        return;
-    };
-    let Some(input) = crate::reborn_keys::input_for_key(key) else {
-        return;
-    };
-    if !frame.pressed.contains(&input) {
+) -> Option<crate::remote_speaker::Sound> {
+    let key = with_reborn_keys(|queue| pacer.next(queue, overlay_open)).flatten()?;
+    if let Some(input) = crate::reborn_keys::input_for_key(key)
+        && !frame.pressed.contains(&input)
+    {
         frame.pressed.push(input);
     }
+    crate::remote_speaker::Sound::from_hbck(key)
 }
 
 #[cfg(feature = "debugger-network")]

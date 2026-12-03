@@ -35,3 +35,6 @@ pub mod wiiload;
 
 #[cfg(target_arch = "powerpc")]
 pub mod control;
+
+#[cfg(target_arch = "powerpc")]
+pub mod remote_speaker;

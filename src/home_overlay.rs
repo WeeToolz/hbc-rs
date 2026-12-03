@@ -32,6 +32,7 @@ pub enum Request {
     RestartApp,
     FindRemotes,
     DisconnectRemotes,
+    TestSpeaker(u8, crate::remote_speaker::Sound),
     Close,
     ReturnToHbc,
     ReturnToSystemMenu,

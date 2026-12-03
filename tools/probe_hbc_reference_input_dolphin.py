@@ -11,6 +11,7 @@ import socket
 import subprocess
 import tempfile
 import time
+import wave
 
 from dolphin_test_support import (
     Debugger,
@@ -54,6 +55,8 @@ def main():
                         help='Verify the Rust HBC controller dashboard and port-three reservation')
     parser.add_argument('--home-overlay', action='store_true',
                         help='Capture HOME and, with --controller-dashboard, check nested sync hotkeys')
+    parser.add_argument('--speaker-test', action='store_true',
+                        help='Verify HBC Rust speaker Test submissions with a private SD WAV')
     parser.add_argument('--wii-4-3', action='store_true',
                         help='Set the Wii display to 4:3 in the private profile')
     parser.add_argument('--verify-app-entry', action='store_true',
@@ -72,6 +75,8 @@ def main():
     parser.add_argument('--xfb-pointer-address', type=lambda value: int(value, 0),
                         help='Matching ELF address of a 640x480 MEM1 framebuffer pointer; inspect on capture failure')
     args = parser.parse_args()
+    if args.speaker_test and (not args.home_overlay or args.controller_dashboard or args.app_dir):
+        parser.error('--speaker-test requires --home-overlay without another probe mode')
     if not 5 <= args.post_launch_seconds <= 180:
         parser.error('--post-launch-seconds must be from 5 to 180')
     image = args.image.resolve(strict=True)
@@ -139,6 +144,12 @@ def main():
                 configure_capture_profile(profile)
             if app_dir is None:
                 result['fixture'] = make_sd_fixture(profile)
+                if args.speaker_test:
+                    wav = profile / 'Load/WiiSDSync/speaker.wav'
+                    with wave.open(str(wav), 'wb') as audio:
+                        audio.setparams((1, 1, 6000, 0, 'NONE', 'not compressed'))
+                        audio.writeframes(bytes([64, 128, 192, 128]) * 1500)
+                    result['fixture']['speaker_wav_sha256'] = sha256_file(wav)
             else:
                 copy_private_tree(app_dir, profile / 'Load/WiiSDSync/apps' / app_dir.name)
                 configure_capture_profile(profile)
@@ -166,7 +177,7 @@ def main():
                         'Buttons/+ = `Pipe/0/hbc-ui-remote:Button L`\n'
                         'Buttons/- = `Pipe/0/hbc-ui-remote:Button R`\n'
                         'Buttons/Home = `Pipe/0/hbc-ui-remote:Button START`\n')
-            if app_dir is not None:
+            if app_dir is not None or args.speaker_test:
                 with (config / 'WiimoteNew.ini').open('a') as mapping:
                     mapping.write('IR/Hide = `Pipe/0/hbc-ui-remote:Button Z`\n')
             (config / 'Hotkeys.ini').write_text(
@@ -235,6 +246,44 @@ def main():
                     return path
 
                 time.sleep(10)
+                if args.speaker_test:
+                    log = profile / 'Logs/dolphin.log'
+                    capture('browser-before-home')
+                    remote.send('PRESS Z')
+                    for key in ('START', 'D_RIGHT', 'D_RIGHT', 'A', 'D_UP', 'A'):
+                        remote.button(key)
+                    capture('speaker-test-open')
+                    after_count = 0
+                    for mode, buttons in (
+                        ('adpcm', ('1',)), ('pcm', ('2',)),
+                        ('wav', ('D_DOWN', 'D_DOWN', 'A')),
+                    ):
+                        for button in buttons:
+                            remote.button(button)
+                        event, events = wait_for_events(
+                            log, lambda event: event['name'] == 'speaker_test'
+                            and event.get('mode') == mode
+                            and event.get('channel') == '0'
+                            and event.get('submitted') == '1',
+                            10, f'{mode} speaker submission', after_count=after_count,
+                        )
+                        result.setdefault('speaker_submissions', []).append(event)
+                        transfer, events = wait_for_events(
+                            log, lambda event: event['name'] == 'speaker_stream',
+                            10, f'{mode} Bluetooth transfer',
+                            after_count=events.index(event, after_count) + 1,
+                        )
+                        result.setdefault('speaker_transfers', []).append(dict(transfer, mode=mode))
+                        if transfer.get('complete') != '1':
+                            raise RuntimeError(f'{mode} Bluetooth transfer was incomplete')
+                        after_count = len(events)
+                    capture('speaker-test-complete')
+                    remote.button('START')
+                    wait_for_events(log, lambda event: event['name'] == 'home_overlay'
+                                    and event.get('open') == '0', 10, 'HOME close')
+                    capture('browser-after-home')
+                    result['capture_complete'] = True
+                    return
                 if args.home_overlay and not args.controller_dashboard:
                     capture('browser-before-home')
                     remote.button('START')

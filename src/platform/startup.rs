@@ -889,6 +889,57 @@ impl WiiStartup {
             .map_err(StartupError::Storage)
     }
 
+    /// Read the first usable speaker file in SD, then USB order.
+    pub fn load_speaker_wav(&mut self) -> Result<Vec<i16>, &'static str> {
+        const PATH: &str = "speaker.wav";
+        const MAX_BYTES: usize = 12 * 1024 * 1024;
+        fn load(storage: &mut FatStorage) -> Result<Option<Vec<i16>>, &'static str> {
+            if storage
+                .file_size(PATH)
+                .map_err(|_| "Cannot read speaker.wav")?
+                .is_some_and(|size| size > MAX_BYTES as u64)
+            {
+                return Err("speaker.wav is too large");
+            }
+            storage
+                .read_file(PATH, MAX_BYTES)
+                .map_err(|_| "Cannot read speaker.wav")?
+                .map(|bytes| crate::remote_speaker::decode_wav(&bytes))
+                .transpose()
+        }
+
+        self.poll_storage_scan();
+        self.poll_device_availability()
+            .map_err(|_| "Cannot check storage")?;
+        if self.storage_scan_pending() || self.device_probe_pending() {
+            return Err("Storage busy. Try again.");
+        }
+        let mut failure = "No speaker.wav on SD or USB";
+        for volume in [Volume::Sd, Volume::Usb] {
+            let result = if self.volume == Some(volume) {
+                self.storage.as_mut().map_or(Ok(None), load)
+            } else {
+                match FatStorage::mount(volume) {
+                    Ok(mut storage) => {
+                        let result = load(&mut storage);
+                        storage
+                            .unmount()
+                            .map_err(|_| "Cannot release speaker file volume")?;
+                        result
+                    }
+                    Err(StorageError::Fat(ogc_fat::FatError::DeviceUnavailable)) => continue,
+                    Err(_) => Err("Cannot mount speaker file volume"),
+                }
+            };
+            match result {
+                Ok(Some(samples)) => return Ok(samples),
+                Ok(None) => {}
+                Err(error) => failure = error,
+            }
+        }
+        Err(failure)
+    }
+
     pub fn logical_width(&self) -> u16 {
         if self.widescreen {
             crate::render::WIDE_LOGICAL_WIDTH

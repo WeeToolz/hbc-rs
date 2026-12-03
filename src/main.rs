@@ -695,7 +695,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             ogc_system::report(format_args!("HBC: first controller scan complete\n"));
         }
         hbc_rs::platform::wiiload::merge_remote_input(&mut remote_input, &mut frame);
-        hbc_rs::platform::wiiload::merge_reborn_keys(
+        let _ = hbc_rs::platform::wiiload::merge_reborn_keys(
             &mut reborn_keys,
             startup.runtime().controller().screen == hbc_rs::app::Screen::MainMenu,
             &mut frame,
@@ -2108,6 +2108,7 @@ fn run_home_overlay(
         .unwrap_or_else(|| String::from("Network: Not initialized"));
     let mut action = Action::None;
     let mut find_requested = false;
+    let mut speaker = None::<hbc_rs::platform::remote_speaker::Playback>;
     ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=1\n"));
     let result = (|| {
         while overlay.is_open() {
@@ -2127,13 +2128,117 @@ fn run_home_overlay(
                 find_requested,
             );
             find_requested = false;
-            if !dashboard_consumed {
-                wiiload::merge_reborn_keys(keys, true, &mut frame);
-                if let FrameAction::Perform(request) = overlay
-                    .tick_input_frame(&frame)
-                    .map_err(|error| format!("HOME input failed: {error:?}."))?
+            let mut remotes = [false; 4];
+            for controller in snapshot.controllers() {
+                if let ogc_controller::ControllerSource::WiiBluetooth(channel) = controller.source
+                    && let Some(connected) = remotes.get_mut(usize::from(channel))
                 {
+                    *connected = controller.connected
+                        && matches!(
+                            controller.kind,
+                            ogc_controller::ControllerKind::WiiRemote
+                                | ogc_controller::ControllerKind::WiiClassic
+                        );
+                }
+            }
+            overlay.set_remotes(remotes);
+            if let Some(stream) = &speaker {
+                if dashboard_consumed
+                    || overlay.speaker_channel() != Some(stream.channel())
+                    || !remotes[usize::from(stream.channel())]
+                {
+                    speaker = None;
+                } else if !stream.pending() {
+                    let complete = stream.finished_sending();
+                    overlay.set_speaker_status(if complete {
+                        "Ready"
+                    } else {
+                        "Speaker transfer incomplete"
+                    });
+                    ogc_system::report(format_args!(
+                        "HBC_UI_EVENT v=1 name=speaker_stream complete={}\n",
+                        u8::from(complete)
+                    ));
+                    speaker = None;
+                }
+            }
+            if !dashboard_consumed {
+                use hbc_rs::{app::Input, remote_speaker::Sound};
+                let network_sound = wiiload::merge_reborn_keys(keys, true, &mut frame);
+                let mut sound = None;
+                if let Some(channel) = overlay.speaker_channel() {
+                    let down = wpad_sys::buttons_down(i32::from(channel));
+                    sound = Sound::from_hbck(if down & wpad_sys::WPAD_BUTTON_1 != 0 {
+                        b'1'
+                    } else if down & wpad_sys::WPAD_BUTTON_2 != 0 {
+                        b'2'
+                    } else {
+                        0
+                    })
+                    .or(network_sound);
+                    if frame.pointer_pressed
+                        && let Some(pointer) = frame.pointer
+                    {
+                        let hit = overlay.focus_speaker_button(
+                            usize::from(logical_width),
+                            usize::from(hbc_rs::render::LOGICAL_HEIGHT),
+                            pointer.x,
+                            pointer.y,
+                        );
+                        if hit && !frame.pressed.contains(&Input::Confirm) {
+                            frame.pressed.push(Input::Confirm);
+                        } else if !hit {
+                            frame.pressed.retain(|&input| input != Input::Confirm);
+                        }
+                    }
+                }
+                let request = if let Some(sound) = sound
+                    && !frame
+                        .pressed
+                        .iter()
+                        .any(|input| matches!(input, Input::Home | Input::Back))
+                {
+                    overlay.test_sound(sound)
+                } else {
+                    overlay.tick_input_frame(&frame)
+                }
+                .map_err(|error| format!("HOME input failed: {error:?}."))?;
+                if speaker
+                    .as_ref()
+                    .is_some_and(|stream| overlay.speaker_channel() != Some(stream.channel()))
+                {
+                    speaker = None;
+                }
+                if let FrameAction::Perform(request) = request {
                     let outcome = match request {
+                        Request::TestSpeaker(channel, sound) => {
+                            drop(speaker.take());
+                            match hbc_rs::platform::remote_speaker::Playback::start(
+                                channel, sound, startup,
+                            ) {
+                                Ok(stream) => {
+                                    overlay.set_speaker_status("Speaker test submitted");
+                                    let mode = match sound {
+                                        Sound::Tune(hbc_rs::remote_speaker::TestFormat::Adpcm) => {
+                                            "adpcm"
+                                        }
+                                        Sound::Tune(hbc_rs::remote_speaker::TestFormat::Pcm) => {
+                                            "pcm"
+                                        }
+                                        Sound::Wav => "wav",
+                                    };
+                                    ogc_system::report(format_args!(
+                                        "HBC_UI_EVENT v=1 name=speaker_test channel={channel} mode={mode} submitted=1\n"
+                                    ));
+                                    speaker = Some(stream);
+                                    Ok(())
+                                }
+                                Err(error) => {
+                                    overlay.set_speaker_status(error);
+                                    Err(error.into())
+                                }
+                            }
+                        }
                         Request::AboutHbc => {
                             startup.runtime_mut().show_about();
                             Ok(())
@@ -2207,7 +2312,7 @@ fn run_home_overlay(
             if !overlay.is_open() {
                 break;
             }
-            let scene = if dashboard.is_open() {
+            let mut scene = if dashboard.is_open() {
                 controller_dashboard_scene(dashboard, logical_width)
             } else {
                 hbc_rs::render::home_overlay_frame(
@@ -2217,6 +2322,12 @@ fn run_home_overlay(
                     (overlay.page() == Page::Hbc).then_some(("Version: 1.1.3", &ios, &network)),
                 )
             };
+            if !dashboard.is_open()
+                && overlay.speaker_channel().is_some()
+                && let Some(pointer) = frame.pointer
+            {
+                scene.pointer_cursor(f32::from(pointer.x), f32::from(pointer.y), false);
+            }
             // SAFETY: the backdrop and theme stay live through presentation.
             unsafe {
                 if dashboard.is_open() {
@@ -2230,6 +2341,7 @@ fn run_home_overlay(
         }
         Ok(action)
     })();
+    drop(speaker);
     let result = hbc_rs::home_overlay_host::finish_overlay(result, || {
         video
             .restore_display(&snapshot)
