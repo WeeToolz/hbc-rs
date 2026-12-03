@@ -1,0 +1,59 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-02-hbc-startup-stack/dolphin-20261202-233425-621043439180250.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-02-hbc-startup-stack/dolphin-20261202-233427-621046037369625.png"
+    },
+    {
+      "name": "app-after-load",
+      "screenshot": "docs/review/evidence/2026-12-02-hbc-startup-stack/dolphin-20261202-233438-621056343350791.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/wii-sd/apps/hbc-rs",
+      "path": "sd:/apps/hbc-rs/boot.dol",
+      "bytes": 2615264,
+      "sha256": "83e48e3b85bcfa976b8aaf10a60c358a57de366b39cfff9cf1c755a534b073e9"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-jsof3jsn/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-jsof3jsn",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "startup_stack": {
+    "runtime_entry": "0x801589a8",
+    "address": "0x817ffff0",
+    "back_chain": 0
+  },
+  "dolphin_exit_code": 0
+}

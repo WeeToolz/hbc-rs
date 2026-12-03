@@ -55,6 +55,8 @@ def main():
                         help='Set the Wii display to 4:3 in the private profile')
     parser.add_argument('--verify-app-entry', action='store_true',
                         help='Check that execution reaches the selected DOL entry with its loaded bytes')
+    parser.add_argument('--startup-runtime-entry', type=lambda value: int(value, 0),
+                        help='Check the caller stack frame at the Rust DOL runtime entry from its ELF')
     parser.add_argument('--debug-port', type=int, default=55287)
     parser.add_argument('--mmu', action='store_true',
                         help='Enable Dolphin MMU emulation to match an MMU-enabled user profile')
@@ -74,6 +76,8 @@ def main():
         sd_image = sd_image.resolve(strict=True)
     if args.verify_app_entry and app_dir is None:
         parser.error('--verify-app-entry requires --app-dir')
+    if args.startup_runtime_entry is not None and not args.verify_app_entry:
+        parser.error('--startup-runtime-entry requires --verify-app-entry')
     if args.load_focus_left and app_dir is None:
         parser.error('--load-focus-left requires --app-dir')
     if args.xfb_pointer_address is not None and not args.verify_app_entry:
@@ -287,6 +291,17 @@ def main():
                         (args.output / 'child-entry.bin').write_bytes(loaded)
                         print('Selected DOL entry reached and bytes verified', flush=True)
                         debug.breakpoint(entry, False)
+                        if args.startup_runtime_entry is not None:
+                            runtime_entry = args.startup_runtime_entry
+                            debug.breakpoint(runtime_entry)
+                            debug.send('c')
+                            debug.stopped_at(runtime_entry)
+                            stack = int(debug.command('p01'), 16)
+                            if stack != 0x817ffff0 or debug.memory(stack, 4) != bytes(4):
+                                raise RuntimeError(f'Invalid Rust startup caller frame at {stack:#010x}')
+                            result['startup_stack'] = {'runtime_entry': hex(runtime_entry),
+                                                       'address': hex(stack), 'back_chain': 0}
+                            debug.breakpoint(runtime_entry, False)
                         debug.send('c')
                     time.sleep(args.post_launch_seconds)
                     capture('app-after-load')
