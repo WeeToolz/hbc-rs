@@ -232,6 +232,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     let mut devfile_transfer_identity: Option<(u8, String)> = None;
     let mut devfile_transfer_started_at = 0;
     let mut devfile_catalog_generation = 0;
+    #[cfg(not(feature = "legacy-main-menu"))]
+    let mut browser_presented = false;
     let mut controller_dashboard = hbc_rs::controller_dashboard::ControllerDashboard::default();
     ogc_system::report(format_args!(
         "HBC: startup complete; entering render loop\n"
@@ -515,6 +517,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                     ogc_system::SYS_RETURNTOMENU
                 }
                 hbc_rs::platform::lifecycle::ExitRequest::PowerOff => ogc_system::SYS_POWEROFF,
+                hbc_rs::platform::lifecycle::ExitRequest::Restart => ogc_system::SYS_RESTART,
             };
             if let Err(message) = exit_to_system(&mut startup, reset) {
                 startup
@@ -698,58 +701,43 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             &mut frame,
         );
         if let Some(snapshot) = controller_snapshot {
-            let was_open = controller_dashboard.is_open();
-            let old_slots = *controller_dashboard.slots();
             let can_open = matches!(
                 startup.runtime().controller().screen,
                 hbc_rs::app::Screen::Browser | hbc_rs::app::Screen::MainMenu
             );
-            let (consumed, search) = controller_dashboard.update(
-                &snapshot,
-                hbc_rs::platform::input::take_console_sync_press(),
-                can_open,
-            );
-            let open = controller_dashboard.is_open();
-            if was_open != open || open && old_slots != *controller_dashboard.slots() {
-                let (wired, wireless) = controller_dashboard.slots().iter().enumerate().fold(
-                    (0u8, 0u8),
-                    |(wired, wireless), (index, player)| match player {
-                        Some(player)
-                            if matches!(
-                                player.id.source,
-                                ogc_controller::ControllerSource::GameCube(_)
-                            ) =>
-                        {
-                            (wired | (1 << index), wireless)
-                        }
-                        Some(_) => (wired, wireless | (1 << index)),
-                        None => (wired, wireless),
-                    },
-                );
-                ogc_system::report(format_args!(
-                    "HBC_UI_EVENT v=1 name=controller_dashboard open={} wired={} wireless={}\n",
-                    u8::from(open),
-                    wired,
-                    wireless,
-                ));
-            }
-            if search {
-                let diagnostics = wpad_sys::bluetooth_diagnostics();
-                let accepted = diagnostics.searching
-                    || wpad_sys::search_bluetooth_hid() == wpad_sys::WPAD_ERR_NONE as i32;
-                controller_dashboard
-                    .discovery_requested(accepted, diagnostics.hci_command_failures);
-                ogc_system::report(format_args!(
-                    "HBC_UI_EVENT v=1 name=controller_discovery accepted={}\n",
-                    u8::from(accepted)
-                ));
-            }
-            if consumed {
+            if update_controller_dashboard(&mut controller_dashboard, &snapshot, can_open) {
                 frame = hbc_rs::platform::input::InputFrame::default();
             }
         } else if controller_dashboard.is_open() {
             frame = hbc_rs::platform::input::InputFrame::default();
         }
+        #[cfg(not(feature = "legacy-main-menu"))]
+        let home_action = if browser_presented
+            && !controller_dashboard.is_open()
+            && deferred_exit.is_none()
+            && startup.runtime().controller().screen == hbc_rs::app::Screen::Browser
+            && frame.pressed.contains(&hbc_rs::app::Input::Home)
+        {
+            frame = hbc_rs::platform::input::InputFrame::default();
+            match run_home_overlay(
+                &video,
+                &mut startup,
+                &mut controller_dashboard,
+                &mut remote_input,
+                &mut reborn_keys,
+                &mut deferred_exit,
+            ) {
+                Ok(action) => action,
+                Err(message) => {
+                    startup
+                        .runtime_mut()
+                        .show_notice_with_kind(&message, hbc_rs::app::NoticeKind::Error);
+                    hbc_rs::app::Action::None
+                }
+            }
+        } else {
+            hbc_rs::app::Action::None
+        };
         let storage_scan_pending = startup.storage_scan_pending();
         // Device probes own storage in their worker. Menu input stays active;
         // operations that need storage validate worker ownership at the backend.
@@ -792,13 +780,18 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
         }
         let screenshot_requested = frame.screenshot_requested;
         let screen_before_input = startup.runtime().controller().screen;
-        let actions = startup.runtime_mut().update_frame_with_pointer(
+        #[allow(unused_mut)]
+        let mut actions = startup.runtime_mut().update_frame_with_pointer(
             &mut frame,
             pointer_target,
             pointer.map(|pointer| pointer.y),
             pointer_pressed,
             pointer_held,
         );
+        #[cfg(not(feature = "legacy-main-menu"))]
+        if home_action != hbc_rs::app::Action::None {
+            actions.push(home_action);
+        }
         let screen_after_input = startup.runtime().controller().screen;
         if screen_before_input != screen_after_input
             && screen_after_input == hbc_rs::app::Screen::MainMenu
@@ -951,16 +944,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             scene.storage_loading();
         }
         if controller_dashboard.is_open() {
-            let diagnostics = wpad_sys::bluetooth_diagnostics();
-            controller_dashboard.observe_discovery(
-                diagnostics.searching,
-                diagnostics.hci_command_failures,
-                diagnostics.failed_opcode == Some(ogc_bt_sync::HciOpcode::INQUIRY),
-            );
-            scene = hbc_rs::render::controller_dashboard_frame(
-                startup.logical_width(),
-                &controller_dashboard,
-            );
+            scene = controller_dashboard_scene(&mut controller_dashboard, startup.logical_width());
         }
         if first_frame {
             ogc_system::report(format_args!("HBC: first GX scene drawing starting\n"));
@@ -1161,6 +1145,11 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 "HBC: first framebuffer presentation starting\n"
             ));
         }
+        #[cfg(not(feature = "legacy-main-menu"))]
+        {
+            browser_presented = !controller_dashboard.is_open()
+                && screen_after_input == hbc_rs::app::Screen::Browser;
+        }
         if let Err(_error) = unsafe { video.present() } {
             ogc_system::report(format_args!("HBC: frame presentation failed: {_error:?}\n"));
             #[cfg(feature = "startup-diagnostics")]
@@ -1275,6 +1264,9 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
 
         for action in actions {
             let exit = match action {
+                hbc_rs::app::Action::RestartConsole => {
+                    Some(hbc_rs::platform::lifecycle::ExitRequest::Restart)
+                }
                 hbc_rs::app::Action::Exit => {
                     Some(hbc_rs::platform::lifecycle::ExitRequest::ReturnToMenu)
                 }
@@ -2017,4 +2009,247 @@ fn panic(_info: &core::panic::PanicInfo<'_>) -> ! {
     loop {
         core::hint::spin_loop();
     }
+}
+
+#[cfg(target_arch = "powerpc")]
+fn update_controller_dashboard(
+    controller_dashboard: &mut hbc_rs::controller_dashboard::ControllerDashboard,
+    snapshot: &ogc_controller::ControllerSnapshot,
+    can_open: bool,
+) -> bool {
+    update_controller_dashboard_with_request(controller_dashboard, snapshot, can_open, false)
+}
+
+#[cfg(target_arch = "powerpc")]
+fn update_controller_dashboard_with_request(
+    controller_dashboard: &mut hbc_rs::controller_dashboard::ControllerDashboard,
+    snapshot: &ogc_controller::ControllerSnapshot,
+    can_open: bool,
+    find_requested: bool,
+) -> bool {
+    let was_open = controller_dashboard.is_open();
+    let old_slots = *controller_dashboard.slots();
+    let (consumed, search) = controller_dashboard.update(
+        snapshot,
+        hbc_rs::platform::input::take_console_sync_press() || find_requested,
+        can_open,
+    );
+    let open = controller_dashboard.is_open();
+    if was_open != open || open && old_slots != *controller_dashboard.slots() {
+        let (wired, wireless) = controller_dashboard.slots().iter().enumerate().fold(
+            (0u8, 0u8),
+            |(wired, wireless), (index, player)| match player {
+                Some(player)
+                    if matches!(
+                        player.id.source,
+                        ogc_controller::ControllerSource::GameCube(_)
+                    ) =>
+                {
+                    (wired | (1 << index), wireless)
+                }
+                Some(_) => (wired, wireless | (1 << index)),
+                None => (wired, wireless),
+            },
+        );
+        ogc_system::report(format_args!(
+            "HBC_UI_EVENT v=1 name=controller_dashboard open={} wired={} wireless={}\n",
+            u8::from(open),
+            wired,
+            wireless,
+        ));
+    }
+    if search {
+        let diagnostics = wpad_sys::bluetooth_diagnostics();
+        let accepted = diagnostics.searching
+            || wpad_sys::search_bluetooth_hid() == wpad_sys::WPAD_ERR_NONE as i32;
+        controller_dashboard.discovery_requested(accepted, diagnostics.hci_command_failures);
+        ogc_system::report(format_args!(
+            "HBC_UI_EVENT v=1 name=controller_discovery accepted={}\n",
+            u8::from(accepted)
+        ));
+    }
+    consumed
+}
+
+#[cfg(all(target_arch = "powerpc", not(feature = "legacy-main-menu")))]
+fn run_home_overlay(
+    video: &hbc_rs::platform::video::VideoSystem,
+    startup: &mut hbc_rs::platform::startup::WiiStartup,
+    dashboard: &mut hbc_rs::controller_dashboard::ControllerDashboard,
+    remote: &mut hbc_rs::remote_input::RemoteState,
+    keys: &mut hbc_rs::reborn_keys::KeyPacer,
+    deferred_exit: &mut Option<hbc_rs::platform::lifecycle::ExitRequest>,
+) -> Result<hbc_rs::app::Action, String> {
+    use hbc_rs::{
+        app::Action,
+        home_overlay::{OperationResult, Request},
+        home_overlay_app::{AppHomeOverlay, FrameAction, Page},
+        platform::{home_overlay, input, lifecycle, renderer, wiiload},
+    };
+
+    input::stop_pointer_rumble();
+    let snapshot = video
+        .snapshot_display()
+        .map_err(|error| format!("Could not preserve the browser frame: {error:?}."))?;
+    let image = snapshot
+        .rgba()
+        .map_err(|error| format!("Could not decode the browser frame: {error:?}."))?;
+    let backdrop = hbc_rs::png::GxRgba8Texture::from_image(&image)
+        .map_err(|error| format!("Could not prepare the HOME backdrop: {error:?}."))?;
+    let mut overlay = AppHomeOverlay::default();
+    overlay.configure_hbc(startup.runtime().controller().bootmii_available());
+    overlay
+        .open_programmatically()
+        .map_err(|error| format!("Could not open HOME: {error:?}."))?;
+    let logical_width = startup.logical_width();
+    let ios = String::from(startup.runtime().controller().main_menu_status().0);
+    let network = wiiload::local_ip()
+        .map(|address| format!("Network: {}", core::net::Ipv4Addr::from(address)))
+        .unwrap_or_else(|| String::from("Network: Not initialized"));
+    let mut action = Action::None;
+    let mut find_requested = false;
+    ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=1\n"));
+    let result = (|| {
+        while overlay.is_open() {
+            if let Some(request) = lifecycle::take_request() {
+                lifecycle::defer_exit(deferred_exit, request);
+                break;
+            }
+            // The browser stays paused. The Wiiload worker independently
+            // services the connection and queues payloads for the browser.
+            let (mut frame, snapshot) = input::scan_with_snapshot()
+                .map_err(|error| format!("HOME controller scan failed: {error:?}."))?;
+            wiiload::merge_remote_input(remote, &mut frame);
+            let dashboard_consumed = update_controller_dashboard_with_request(
+                dashboard,
+                &snapshot,
+                true,
+                find_requested,
+            );
+            find_requested = false;
+            if !dashboard_consumed {
+                wiiload::merge_reborn_keys(keys, true, &mut frame);
+                if let FrameAction::Perform(request) = overlay
+                    .tick_input_frame(&frame)
+                    .map_err(|error| format!("HOME input failed: {error:?}."))?
+                {
+                    let outcome = match request {
+                        Request::AboutHbc => {
+                            startup.runtime_mut().show_about();
+                            Ok(())
+                        }
+                        Request::LaunchBootMii => {
+                            action = Action::LaunchBootMii;
+                            Ok(())
+                        }
+                        Request::ReturnToSystemMenu => {
+                            action = Action::Exit;
+                            Ok(())
+                        }
+                        Request::PowerOff => {
+                            action = Action::Shutdown;
+                            Ok(())
+                        }
+                        Request::RestartConsole => {
+                            action = Action::RestartConsole;
+                            Ok(())
+                        }
+                        Request::RestartNetwork => {
+                            action = Action::RestartNetwork;
+                            Ok(())
+                        }
+                        Request::FindRemotes => {
+                            find_requested = true;
+                            Ok(())
+                        }
+                        Request::DisconnectRemotes => (0..4).try_for_each(|channel| {
+                            if (unsafe { wpad_sys::probe(channel, core::ptr::null_mut()) })
+                                == wpad_sys::WPAD_ERR_NONE as i32
+                                && wpad_sys::disconnect(channel) != wpad_sys::WPAD_ERR_NONE as i32
+                            {
+                                return Err(format!(
+                                    "Could not disconnect Wii Remote {}.",
+                                    channel + 1
+                                ));
+                            }
+                            Ok(())
+                        }),
+                        Request::Screenshot if startup.has_storage() => {
+                            home_overlay::save_screenshot_image(&image, |bytes| {
+                                startup.save_screenshot_png(bytes)
+                            })
+                            .map(|_| ())
+                            .map_err(|error| format!("Screenshot failed: {error:?}."))
+                        }
+                        Request::Screenshot => {
+                            Err("No storage is mounted for the screenshot.".into())
+                        }
+                        Request::Save => startup
+                            .runtime_mut()
+                            .save_settings_if_dirty(hbc_rs::platform::settings::save)
+                            .map(|_| ())
+                            .map_err(|error| format!("Could not save settings: {error:?}.")),
+                        _ => Err("The HOME action is unavailable in HBC.".into()),
+                    };
+                    if let Err(message) = &outcome {
+                        ogc_system::report(format_args!("HBC HOME: {message}\n"));
+                    }
+                    let operation = if outcome.is_ok() {
+                        OperationResult::Succeeded
+                    } else {
+                        OperationResult::Failed
+                    };
+                    overlay
+                        .complete(request, operation)
+                        .map_err(|error| format!("HOME action completion failed: {error:?}."))?;
+                }
+            }
+            if !overlay.is_open() {
+                break;
+            }
+            let scene = if dashboard.is_open() {
+                controller_dashboard_scene(dashboard, logical_width)
+            } else {
+                hbc_rs::render::home_overlay_frame(
+                    &overlay,
+                    logical_width,
+                    startup.runtime().theme(),
+                    (overlay.page() == Page::Hbc).then_some(("Version: 1.1.3", &ios, &network)),
+                )
+            };
+            // SAFETY: the backdrop and theme stay live through presentation.
+            unsafe {
+                if dashboard.is_open() {
+                    renderer::draw_frame(video, &scene, &[], startup.theme_textures())
+                } else {
+                    renderer::draw_over_backdrop(video, &scene, &backdrop, startup.theme_textures())
+                }
+                .and_then(|()| video.present())
+                .map_err(|error| format!("Could not display HOME: {error:?}."))?;
+            }
+        }
+        Ok(action)
+    })();
+    let result = result.and_then(|action| {
+        video
+            .restore_display(&snapshot)
+            .map_err(|error| format!("Could not restore the browser: {error:?}."))?;
+        Ok(action)
+    });
+    ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=0\n"));
+    result
+}
+
+#[cfg(target_arch = "powerpc")]
+fn controller_dashboard_scene(
+    dashboard: &mut hbc_rs::controller_dashboard::ControllerDashboard,
+    logical_width: u16,
+) -> hbc_rs::render::Frame {
+    let diagnostics = wpad_sys::bluetooth_diagnostics();
+    dashboard.observe_discovery(
+        diagnostics.searching,
+        diagnostics.hci_command_failures,
+        diagnostics.failed_opcode == Some(ogc_bt_sync::HciOpcode::INQUIRY),
+    );
+    hbc_rs::render::controller_dashboard_frame(logical_width, dashboard)
 }

@@ -11,18 +11,14 @@ or protocol with Reborn, test both behaviors.
 
 ## Changes to make
 
-1. **Connect the Reborn HOME overlay to the HBC browser.**
-   `HBC-HOME-OVERLAY-01` records the missing production connection. Pause the
-   browser while the overlay is open, stop rumble on entry, keep the loader
-   service running, and restore the prior screen and selection on close.
-   Reuse the existing overlay session, frame handling, and lifecycle actions
-   where their behavior matches. Exercise the overlay with C and Rust in
-   Dolphin, including the Controllers dashboard and the existing hotkeys.
-   The normal Rust build now returns from About directly to the browser.
-   See the [About return check](evidence/2026-12-03-home-about/README.md).
-   The current HOME menu now freezes the background bubbles and stops rumble
-   for the pointer owner when it opens. The Reborn overlay entry and full
-   frame preservation still need to be connected.
+1. **Verify the connected HOME overlay against Reborn.**
+   Rust now pauses the browser, preserves the displayed frame, stops rumble,
+   and routes actions through the existing HBC handlers. Dolphin confirms
+   that Controllers returns to the same HOME frame and that About opens.
+   Repeat the C visual capture and compare the controls and layout. The
+   initial C HOME capture timed out. Compare Reborn’s rounded buttons, panel
+   corners, spacing, and focus treatment in the same viewport. Verify physical Wii actions when
+   available. See [the HOME run record](evidence/2026-12-03-hbc-home-overlay/README.md).
 2. **Add the Wii Remote sound checks to the overlay.**
    `HBC-DEVNET-KEY-01` records that the Rust queue accepts `1`, `2`, and
    `w` but drops them when it maps input to actions. Route them to Reborn's

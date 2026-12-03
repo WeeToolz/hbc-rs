@@ -1,0 +1,125 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-home-overlay.dol",
+  "sha256": "44e6808022a3996f44558ee21da695a30806932613befdade325ff5fdbf39481",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "verified",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/browser-before-home.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/home-open.png"
+    },
+    {
+      "name": "controller-dashboard-open",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/controller-dashboard-open.png"
+    },
+    {
+      "name": "controller-dashboard-joined",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/controller-dashboard-joined.png"
+    },
+    {
+      "name": "controller-dashboard-discovery",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/controller-dashboard-discovery.png"
+    },
+    {
+      "name": "controller-dashboard-closed",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/home-open.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/browser-after-home.png"
+    },
+    {
+      "name": "home-hbc-actions",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/home-hbc-actions.png"
+    },
+    {
+      "name": "about",
+      "screenshot": "docs/review/evidence/2026-12-03-hbc-home-overlay/about.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-agbvfl7j",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/hbc-home-overlay.dol",
+    "-C",
+    "Dolphin.Core.SIDevice0=0",
+    "-C",
+    "Dolphin.Core.SIDevice2=6",
+    "-C",
+    "SYSCONF.IPL.AR=False"
+  ],
+  "load_focus_left": false,
+  "home_frame_sha256": "69c75ca091b236210402310f53dec8a9a2254e9200e2ddaea6cef22f5cf598db",
+  "controller_dashboard": [
+    {
+      "name": "controller_dashboard",
+      "open": "1",
+      "wired": "4",
+      "wireless": "0"
+    },
+    {
+      "name": "controller_dashboard",
+      "open": "1",
+      "wired": "4",
+      "wireless": "1"
+    },
+    {
+      "name": "controller_dashboard",
+      "open": "0",
+      "wired": "4",
+      "wireless": "1"
+    }
+  ],
+  "controller_discovery": {
+    "name": "controller_discovery",
+    "accepted": "1"
+  },
+  "dolphin_exit_code": 0,
+  "success": true,
+  "cases": [
+    {
+      "case": "home-controller-sync",
+      "success": true,
+      "result": 0
+    }
+  ]
+}

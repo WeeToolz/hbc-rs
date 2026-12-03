@@ -52,6 +52,8 @@ def main():
                         help='Move left from Back to Load in Rust HBC app details')
     parser.add_argument('--controller-dashboard', action='store_true',
                         help='Verify the Rust HBC controller dashboard and port-three reservation')
+    parser.add_argument('--home-overlay', action='store_true',
+                        help='Capture HOME and, with --controller-dashboard, check nested sync hotkeys')
     parser.add_argument('--wii-4-3', action='store_true',
                         help='Set the Wii display to 4:3 in the private profile')
     parser.add_argument('--verify-app-entry', action='store_true',
@@ -125,6 +127,8 @@ def main():
                 f'[Core]\nWiiSDCard=False\nMMU={args.mmu}\n[Interface]\nConfirmStop=False\n'
                 'UsePanicHandlers=False\n[Input]\nBackgroundInput=True\n'
                 '[General]\nHotkeysRequireFocus=False\n')
+            if args.home_overlay:
+                configure_capture_profile(profile)
             if app_dir is None:
                 result['fixture'] = make_sd_fixture(profile)
             else:
@@ -148,7 +152,7 @@ def main():
             set_initial_sort(profile)
             remote_fd = configure_profile(
                 profile, config / 'Dolphin.ini', sd_image if app_dir is not None else None)
-            if args.controller_dashboard:
+            if args.controller_dashboard or args.home_overlay:
                 with (config / 'WiimoteNew.ini').open('a') as mapping:
                     mapping.write(
                         'Buttons/+ = `Pipe/0/hbc-ui-remote:Button L`\n'
@@ -220,8 +224,19 @@ def main():
                     path = capture_screenshot(hotkey_fd, profile / 'ScreenShots', args.output)
                     result['stages'].append({'name': stage, 'screenshot': str(path)})
                     print(json.dumps(result['stages'][-1]), flush=True)
+                    return path
 
                 time.sleep(10)
+                if args.home_overlay and not args.controller_dashboard:
+                    capture('browser-before-home')
+                    remote.button('START')
+                    time.sleep(1)
+                    capture('home-open')
+                    remote.button('START')
+                    time.sleep(1)
+                    capture('browser-after-home')
+                    result['capture_complete'] = True
+                    return
                 if args.controller_dashboard:
                     log = profile / 'Logs/dolphin.log'
 
@@ -235,11 +250,26 @@ def main():
                             12, 'controller dashboard roster', after_count=after_count,
                         )
 
+                    def home(opened, after_count=0):
+                        return wait_for_events(
+                            log,
+                            lambda event: event['name'] == 'home_overlay'
+                            and event.get('open') == str(opened),
+                            12, 'HBC HOME overlay', after_count=after_count,
+                        )
+
+                    after_count = 0
+                    if args.home_overlay:
+                        capture('browser-before-home')
+                        remote.button('START')
+                        _, events = home(1)
+                        after_count = len(events)
+                        home_before_dashboard = capture('home-open')
                     remote.send('PRESS L')
                     remote.send('PRESS R')
                     remote.send('RELEASE R')
                     remote.send('RELEASE L')
-                    opened, events = roster(1, 0)
+                    opened, events = roster(1, 0, after_count)
                     capture('controller-dashboard-open')
                     remote.send('PRESS X')
                     remote.send('PRESS Y')
@@ -256,8 +286,27 @@ def main():
                     )
                     capture('controller-dashboard-discovery')
                     remote.button('START')
-                    closed, _ = roster(0, 1, len(events))
-                    capture('controller-dashboard-closed')
+                    closed, events = roster(0, 1, len(events))
+                    after_dashboard = capture('controller-dashboard-closed')
+                    if args.home_overlay:
+                        backdrop_sha256 = sha256_file(home_before_dashboard)
+                        if sha256_file(after_dashboard) != backdrop_sha256:
+                            raise RuntimeError('Closing Controllers did not restore the HOME frame')
+                        result['home_frame_sha256'] = backdrop_sha256
+                        if any(event['name'] == 'home_overlay' and event.get('open') == '0'
+                               for event in events):
+                            raise RuntimeError('Closing Controllers also closed HOME')
+                        remote.button('START')
+                        _, events = home(0, len(events))
+                        capture('browser-after-home')
+                        remote.button('START')
+                        _, events = home(1, len(events))
+                        remote.button('D_LEFT')
+                        remote.button('A')
+                        capture('home-hbc-actions')
+                        remote.button('A')
+                        home(0, len(events))
+                        capture('about')
                     result['controller_dashboard'] = [opened, joined, closed]
                     result['controller_discovery'] = discovery
                     result['input_verification'] = 'verified'

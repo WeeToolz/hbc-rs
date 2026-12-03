@@ -39,6 +39,15 @@ pub fn capture_and_save_screenshot<E>(
     let image = video
         .capture_efb_rgba()
         .map_err(ScreenshotActionError::Capture)?;
+    save_screenshot_image(&image, save)
+}
+
+/// Save an already captured browser frame with the normal screenshot encoder.
+#[cfg(target_arch = "powerpc")]
+pub fn save_screenshot_image<E>(
+    image: &crate::png::RgbaImage,
+    save: impl FnOnce(&[u8]) -> Result<alloc::string::String, E>,
+) -> Result<alloc::string::String, ScreenshotActionError<E>> {
     let bytes = crate::png::encode_rgba_png(image.width, image.height, &image.pixels)
         .map_err(ScreenshotActionError::Encode)?;
     save(&bytes).map_err(ScreenshotActionError::Save)

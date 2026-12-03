@@ -33,9 +33,10 @@ builds. The host tests do not exercise Wii hardware.
 
 ## Controller dashboard
 
-From the app list or HBC menu, press **Plus + Minus** on a Wii Remote,
+From the app list or HOME overlay, press **Plus + Minus** on a Wii Remote,
 **Z + Start** on a native GameCube pad, **Start + Select** on a gamepad
-with both buttons, or **SL + SR** on a single Joy-Con.
+with both buttons, or **SL + SR** on a single Joy-Con. You can also open
+**WiiMote → Find remotes** in HOME.
 
 - Tap the red **SYNC** button on the Wii to open the dashboard and start
   Bluetooth discovery. Press **Down** inside the dashboard to start a scan
@@ -46,7 +47,8 @@ with both buttons, or **SL + SR** on a single Joy-Con.
   it takes that slot. The displaced player can join another open slot.
 - Press **Start**, **Plus**, or **SL** on a joined controller to confirm.
   Press **Home** or **B** on a native GameCube pad to close the dashboard.
-  **B** or **SR** on a joined wireless controller releases its slot.
+  **B** or **SR** on a joined wireless controller releases its slot. Closing
+  Controllers returns to the screen that opened it.
 
 ## Wii build
 

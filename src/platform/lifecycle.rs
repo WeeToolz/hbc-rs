@@ -6,6 +6,7 @@ use core::sync::atomic::{AtomicU8, Ordering};
 pub enum ExitRequest {
     ReturnToMenu,
     PowerOff,
+    Restart,
 }
 
 #[derive(Debug, Default)]

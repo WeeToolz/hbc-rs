@@ -65,6 +65,39 @@ pub unsafe fn draw_frame(
     theme: &ThemeTextures,
 ) -> Result<(), VideoError> {
     video.begin_frame();
+    unsafe { draw_background(video, frame, theme)? };
+    unsafe { draw_contents(video, frame, icons, theme) }
+}
+
+/// Draw a modal over the saved framebuffer with the normal HBC text and shape pipeline.
+///
+/// # Safety
+/// Keep the backdrop and fonts alive through the subsequent GX presentation.
+pub unsafe fn draw_over_backdrop(
+    video: &VideoSystem,
+    frame: &Frame,
+    backdrop: &crate::png::GxRgba8Texture,
+    theme: &ThemeTextures,
+) -> Result<(), VideoError> {
+    video.begin_frame();
+    let info = video.info();
+    unsafe {
+        video.draw_texture(
+            backdrop,
+            0.0,
+            0.0,
+            f32::from(info.width),
+            f32::from(info.height),
+        )?;
+        draw_contents(video, frame, &[], theme)
+    }
+}
+
+unsafe fn draw_background(
+    video: &VideoSystem,
+    frame: &Frame,
+    theme: &ThemeTextures,
+) -> Result<(), VideoError> {
     let info = video.info();
     if let Some(background_fill) = frame.fills.first()
         && let Some(bounds) = map_rect(
@@ -135,6 +168,16 @@ pub unsafe fn draw_frame(
             video.draw_texture(logo, bounds.x, bounds.y, bounds.width, bounds.height)?;
         }
     }
+    Ok(())
+}
+
+unsafe fn draw_contents(
+    video: &VideoSystem,
+    frame: &Frame,
+    icons: &[IconTexture],
+    theme: &ThemeTextures,
+) -> Result<(), VideoError> {
+    let info = video.info();
     for command in &frame.commands {
         match *command {
             FrameCommand::ThemeArt {

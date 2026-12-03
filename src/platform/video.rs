@@ -16,6 +16,52 @@ pub struct FramebufferInfo {
     pub byte_len: u32,
 }
 
+pub struct DisplaySnapshot {
+    info: FramebufferInfo,
+    bytes: alloc::vec::Vec<u8>,
+}
+
+impl DisplaySnapshot {
+    pub fn rgba(&self) -> Result<crate::png::RgbaImage, VideoError> {
+        let width = usize::from(self.info.width);
+        let height = usize::from(self.info.height);
+        if width == 0 || height == 0 || !width.is_multiple_of(2) {
+            return Err(VideoError::InvalidCaptureDimensions);
+        }
+        let stride = width.next_multiple_of(16) * 2;
+        let source = self
+            .bytes
+            .get(..stride * height)
+            .ok_or(VideoError::InvalidCaptureDimensions)?;
+        let mut pixels = alloc::vec::Vec::new();
+        pixels
+            .try_reserve_exact(width * height * 4)
+            .map_err(|_| VideoError::CaptureAllocation)?;
+        for row in source.chunks_exact(stride) {
+            for &[y0, cb, y1, cr] in row[..width * 2].as_chunks::<4>().0 {
+                let cb = i32::from(cb) - 128;
+                let cr = i32::from(cr) - 128;
+                for y in [y0, y1] {
+                    // The same YUYV conversion as the Reborn overlay screenshot.
+                    let luma = 298 * (i32::from(y) - 16);
+                    let channel = |value: i32| ((luma + value + 128) >> 8).clamp(0, 255) as u8;
+                    pixels.extend_from_slice(&[
+                        channel(409 * cr),
+                        channel(-100 * cb - 208 * cr),
+                        channel(516 * cb),
+                        255,
+                    ]);
+                }
+            }
+        }
+        Ok(crate::png::RgbaImage {
+            width: width as u32,
+            height: height as u32,
+            pixels,
+        })
+    }
+}
+
 /// Owns the VI framebuffer and the GX FIFO for the lifetime of the display.
 pub struct VideoSystem {
     _fifo: ogc_gx::GxFifo,
@@ -41,6 +87,49 @@ impl VideoSystem {
         );
     }
 
+    /// Copy the displayed YUYV frame after GX has completed presentation.
+    pub fn snapshot_display(&self) -> Result<DisplaySnapshot, VideoError> {
+        let byte_len = self.info.byte_len as usize;
+        let mut bytes = alloc::vec::Vec::new();
+        bytes
+            .try_reserve_exact(byte_len)
+            .map_err(|_| VideoError::CaptureAllocation)?;
+        let source = ogc_core::mem_k0_to_k1(self.framebuffer as usize) as *const u8;
+        // SAFETY: The XFB is live, GX finished writing it in present, and the
+        // uncached alias reads the same bytes the video interface scans out.
+        unsafe {
+            core::ptr::copy_nonoverlapping(source, bytes.as_mut_ptr(), byte_len);
+            bytes.set_len(byte_len);
+        }
+        Ok(DisplaySnapshot {
+            info: self.info,
+            bytes,
+        })
+    }
+
+    /// Restore the original YUYV bytes at retrace, before the browser redraws.
+    pub fn restore_display(&self, snapshot: &DisplaySnapshot) -> Result<(), VideoError> {
+        if snapshot.info != self.info {
+            return Err(VideoError::InvalidCaptureDimensions);
+        }
+        if !ogc_video::wait_vsync_timeout_us(1_000_000) {
+            return Err(VideoError::ViRetraceTimeout);
+        }
+        let destination = ogc_core::mem_k0_to_k1(self.framebuffer as usize) as *mut u8;
+        // SAFETY: This snapshot matches the XFB and presentation completed
+        // the last GX write. The video interface only reads the destination.
+        unsafe {
+            core::ptr::copy_nonoverlapping(
+                snapshot.bytes.as_ptr(),
+                destination,
+                snapshot.bytes.len(),
+            );
+        }
+        ogc_cache::sync();
+        self.show();
+        Ok(())
+    }
+
     /// Read the completed EFB into a top-to-bottom RGBA8 image.
     pub fn capture_efb_rgba(&self) -> Result<crate::png::RgbaImage, VideoError> {
         let width = self.info.width;
@@ -54,7 +143,9 @@ impl VideoSystem {
         pixels
             .try_reserve_exact(byte_len)
             .map_err(|_| VideoError::CaptureAllocation)?;
-        ogc_gx::draw_done();
+        if !unsafe { ogc_gx::finish_frame_and_wait() } {
+            return Err(VideoError::GxDrawTimeout);
+        }
         for y in 0..height {
             for x in 0..width {
                 let mut color = ogc_gx::GxColor::default();

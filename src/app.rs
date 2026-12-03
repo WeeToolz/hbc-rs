@@ -140,6 +140,7 @@ pub enum Action {
     Exit,
     Shutdown,
     RestartNetwork,
+    RestartConsole,
     PreviousPage,
     NextPage,
     ApplyOptions,
@@ -500,6 +501,12 @@ impl AppController {
             _ => {}
         }
         consumed
+    }
+
+    pub(crate) fn show_about(&mut self) {
+        self.screen = Screen::About;
+        self.about_scroll = 0;
+        self.about_scroll_ticks = 0;
     }
 
     pub fn about_scroll(&self) -> usize {
@@ -1419,7 +1426,7 @@ impl AppController {
                     Action::None
                 }
                 Some(MainMenuItem::About) => {
-                    self.screen = Screen::About;
+                    self.show_about();
                     Action::None
                 }
                 Some(MainMenuItem::BootMii) if self.bootmii_available => Action::LaunchBootMii,

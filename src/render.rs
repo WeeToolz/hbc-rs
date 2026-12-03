@@ -453,6 +453,76 @@ pub struct HitTarget {
 mod controller_dashboard;
 pub use controller_dashboard::controller_dashboard_frame;
 
+/// Render the shared HOME policy at the current logical viewport size.
+pub fn home_overlay_frame(
+    overlay: &crate::home_overlay_app::AppHomeOverlay,
+    logical_width: u16,
+    theme: Option<&ThemeMetadata>,
+    status: Option<(&str, &str, &str)>,
+) -> Frame {
+    use crate::home_overlay_app::OverlayText;
+
+    struct Labels<'a>(&'a mut Frame);
+    impl OverlayText for Labels<'_> {
+        fn draw_text(&mut self, label: &str, x: usize, y: usize, selected: bool) {
+            self.0.text(
+                x as f32,
+                y as f32,
+                label,
+                1.0,
+                if selected {
+                    Color::rgb(255, 255, 255)
+                } else {
+                    MUTED
+                },
+                52,
+            );
+        }
+    }
+
+    let mut frame = Frame {
+        logical_width,
+        ..Frame::default()
+    };
+    let (width, height) = (usize::from(logical_width), usize::from(LOGICAL_HEIGHT));
+    let _ = overlay.visit_rects(width, height, |item| {
+        frame.fill(
+            Rect {
+                x: item.x as f32,
+                y: item.y as f32,
+                width: item.width as f32,
+                height: item.height as f32,
+            },
+            Color::rgb(item.color[0], item.color[1], item.color[2]),
+        );
+    });
+    frame.set_text_style(theme_text_style(theme, "label", Color::rgb(255, 255, 255)));
+    overlay.draw_labels(width, height, &mut Labels(&mut frame));
+    if let Some((version, ios, network)) = status {
+        let left = f32::from(logical_width) / 2.0 - 144.0;
+        frame.fill(
+            Rect {
+                x: left,
+                y: 110.0,
+                width: 288.0,
+                height: 82.0,
+            },
+            Color::rgb(16, 22, 35),
+        );
+        for (index, line) in [version, ios, network].into_iter().enumerate() {
+            frame.text(
+                left + 12.0,
+                117.0 + index as f32 * 24.0,
+                line,
+                1.0,
+                Color::rgb(255, 255, 255),
+                42,
+            );
+        }
+    }
+    frame
+}
+
 impl Frame {
     /// Resolve pending memos with the font face used by the production renderer.
     pub fn resolve_memos(

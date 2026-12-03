@@ -164,6 +164,10 @@ impl AppRuntime {
             .show_notice_with_kind(String::from(message), kind);
     }
 
+    pub fn show_about(&mut self) {
+        self.controller.show_about();
+    }
+
     pub fn set_bootmii_available(&mut self, available: bool) {
         self.controller.set_bootmii_available(available);
     }
