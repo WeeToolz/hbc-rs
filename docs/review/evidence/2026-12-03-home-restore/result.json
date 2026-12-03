@@ -1,0 +1,117 @@
+{
+  "image": "/Volumes/SSD/WiiDev/tmp/hbc-home-restore.dol",
+  "sha256": "c0d572196756c99ec9a869d1f6ec30dcb84eb5386fcc76b6e63475bc05761d89",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "verified",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060652-644589984970541.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060653-644591163508291.png"
+    },
+    {
+      "name": "controller-dashboard-open",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060654-644592755648708.png"
+    },
+    {
+      "name": "controller-dashboard-joined",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060656-644594333012875.png"
+    },
+    {
+      "name": "controller-dashboard-discovery",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060657-644595526781791.png"
+    },
+    {
+      "name": "controller-dashboard-closed",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060658-644596708325750.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060659-644597895102583.png"
+    },
+    {
+      "name": "home-hbc-actions",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060701-644599899960875.png"
+    },
+    {
+      "name": "about",
+      "screenshot": "docs/review/evidence/2026-12-03-home-restore/dolphin-20261203-060703-644601062686666.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-dppe_ape",
+    "-e",
+    "/Volumes/SSD/WiiDev/tmp/hbc-home-restore.dol",
+    "-C",
+    "Dolphin.Core.SIDevice0=0",
+    "-C",
+    "Dolphin.Core.SIDevice2=6",
+    "-C",
+    "SYSCONF.IPL.AR=False"
+  ],
+  "load_focus_left": false,
+  "home_frame_sha256": "15e948c9a3209f4de6369ce4f91e9ac9c3f083a5552b9a72a5a7c19c7ba03b30",
+  "controller_dashboard": [
+    {
+      "name": "controller_dashboard",
+      "open": "1",
+      "wired": "4",
+      "wireless": "0"
+    },
+    {
+      "name": "controller_dashboard",
+      "open": "1",
+      "wired": "4",
+      "wireless": "1"
+    },
+    {
+      "name": "controller_dashboard",
+      "open": "0",
+      "wired": "4",
+      "wireless": "1"
+    }
+  ],
+  "controller_discovery": {
+    "name": "controller_discovery",
+    "accepted": "1"
+  },
+  "dolphin_exit_code": 0
+}
