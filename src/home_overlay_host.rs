@@ -118,6 +118,15 @@ impl HomeOverlaySession {
                         fn draw_text(&mut self, label: &str, x: usize, y: usize, selected: bool) {
                             self.0.draw_text(label, x, y, selected);
                         }
+                        fn draw_centered_text(
+                            &mut self,
+                            label: &str,
+                            center: usize,
+                            y: usize,
+                            selected: bool,
+                        ) {
+                            self.0.draw_centered_text(label, center, y, selected);
+                        }
                     }
                     self.ui.draw_labels(width, height, &mut TextRef(text));
                     Ok::<(), DrawError>(())
@@ -216,7 +225,9 @@ mod tests {
             .frame(&mut host, &frame_with(&[Input::Home], &[Input::Home]))
             .unwrap();
         session.frame(&mut host, &frame_with(&[], &[])).unwrap();
-        session.frame(&mut host, &frame_with(&[Input::Right], &[])).unwrap();
+        session
+            .frame(&mut host, &frame_with(&[Input::Right], &[]))
+            .unwrap();
         host.events.clear();
         session
             .frame(&mut host, &frame_with(&[Input::Confirm], &[]))
@@ -233,7 +244,9 @@ mod tests {
             .frame(&mut host, &frame_with(&[Input::Home], &[Input::Home]))
             .unwrap();
         session.frame(&mut host, &frame_with(&[], &[])).unwrap();
-        session.frame(&mut host, &frame_with(&[Input::Right], &[])).unwrap();
+        session
+            .frame(&mut host, &frame_with(&[Input::Right], &[]))
+            .unwrap();
         host.fail_action = true;
         let error = session
             .frame(&mut host, &frame_with(&[Input::Confirm], &[]))

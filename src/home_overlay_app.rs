@@ -111,6 +111,10 @@ pub fn key_from_input(input: crate::app::Input) -> Option<Key> {
 
 pub trait OverlayText {
     fn draw_text(&mut self, label: &str, x: usize, y: usize, selected: bool);
+    fn draw_centered_text(&mut self, label: &str, center: usize, y: usize, selected: bool) {
+        let width = label.chars().count().saturating_mul(6);
+        self.draw_text(label, center.saturating_sub(width / 2), y, selected);
+    }
 }
 
 pub struct AppHomeOverlay {
@@ -445,9 +449,9 @@ impl AppHomeOverlay {
             } else {
                 self.strip_label(i)
             };
-            text.draw_text(
+            text.draw_centered_text(
                 label,
-                strip_x + i * (cell_w + 6) + 4,
+                strip_x + i * (cell_w + 6) + cell_w / 2,
                 strip_y + 39,
                 self.page == Page::Strip && i == self.selected,
             );

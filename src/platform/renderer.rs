@@ -360,7 +360,9 @@ unsafe fn draw_contents(
             unsafe { draw_fallback_text(video, frame, run, &info)? };
             continue;
         };
-        let mut cursor_x = if run.right_align {
+        let mut cursor_x = if run.center_align {
+            run.x - face.measure_width(&run.value, run.size) * run.scale / 2.0
+        } else if run.right_align {
             run.x - face.measure_width(&run.value, run.size) * run.scale
         } else {
             run.x
@@ -458,7 +460,9 @@ unsafe fn draw_fallback_text(
     run: &crate::render::TextRun,
     info: &crate::platform::video::FramebufferInfo,
 ) -> Result<(), VideoError> {
-    let mut x = if run.right_align {
+    let mut x = if run.center_align {
+        run.x - run.value.chars().count() as f32 * 3.0 * run.scale
+    } else if run.right_align {
         run.x - run.value.chars().count() as f32 * 6.0 * run.scale
     } else {
         run.x

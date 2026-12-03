@@ -442,6 +442,7 @@ pub struct TextRun {
     pub size: u16,
     pub memo: Option<crate::text_layout::MemoSpec>,
     pub right_align: bool,
+    pub center_align: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -477,6 +478,29 @@ pub fn home_overlay_frame(
                 },
                 52,
             );
+        }
+        fn draw_centered_text(&mut self, label: &str, center: usize, y: usize, selected: bool) {
+            if self.0.text_file.is_some() {
+                let before = self.0.text_runs.len();
+                self.draw_text(label, center, y, selected);
+                if let Some(run) = self.0.text_runs.get_mut(before) {
+                    run.center_align = true;
+                }
+            } else {
+                let width = label.chars().count() as f32 * 6.0 * self.0.text_scale.max(1.0);
+                self.0.text(
+                    center as f32 - width / 2.0,
+                    y as f32,
+                    label,
+                    1.0,
+                    if selected {
+                        Color::rgb(255, 255, 255)
+                    } else {
+                        MUTED
+                    },
+                    52,
+                );
+            }
         }
     }
 
@@ -934,6 +958,7 @@ impl Frame {
                 size: self.text_size.unwrap_or(16).clamp(1, 128) as u16,
                 memo: None,
                 right_align: false,
+                center_align: false,
             });
             return;
         }
@@ -989,6 +1014,7 @@ impl Frame {
                 size: self.text_size.unwrap_or(16).clamp(1, 128) as u16,
                 memo: None,
                 right_align: true,
+                center_align: false,
             });
         } else {
             self.text(

@@ -540,6 +540,7 @@ fn renderer_layout_memos_api() -> i32 {
             scroll: 0,
         }),
         right_align: false,
+        center_align: false,
     });
     let result = renderer::layout_memos(&mut frame, &theme);
     if !matches!(result, Ok(Some((0, line_height))) if line_height > 0)
@@ -566,6 +567,7 @@ fn renderer_layout_memos_api() -> i32 {
             scroll: 0,
         }),
         right_align: false,
+        center_align: false,
     });
     if renderer::layout_memos(&mut invalid, &theme) != Err(VideoError::Font(FontError::InvalidSize))
         || invalid.text_runs[0].memo.is_none()
@@ -2073,6 +2075,7 @@ fn render_frame_api() -> i32 {
             scroll: 0,
         }),
         right_align: false,
+        center_align: false,
     });
     let resolved = frame.resolve_memos(|_, _| {
         Ok(crate::text_layout::MemoLayout {
