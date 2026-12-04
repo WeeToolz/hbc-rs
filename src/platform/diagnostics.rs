@@ -638,6 +638,10 @@ mod wii {
         super::emit_diagnostic_event(label, |label| record_stage(label, false), send_progress);
     }
 
+    pub fn local_marker(label: &str) {
+        show(label, false);
+    }
+
     /// Establish reporting before NAND/theme loading can block startup.
     pub fn begin_reporting() {
         if !REPORT_READY.load(Ordering::Acquire) {
@@ -1221,7 +1225,7 @@ pub fn mark_fp_value(msr: u32, enabled: &'static str, disabled: &'static str) {
 #[cfg(target_arch = "powerpc")]
 pub use wii::{
     arm_recovery, begin_reporting, begin_runtime_trace, complete, event, fail, hold, initialize,
-    mark, recover, runtime_stage, sample_frame, set_gx_framebuffer_info, startup_checkpoint,
+    local_marker, mark, recover, runtime_stage, sample_frame, set_gx_framebuffer_info, startup_checkpoint,
 };
 
 #[cfg(all(target_arch = "powerpc", feature = "recovery-validation"))]

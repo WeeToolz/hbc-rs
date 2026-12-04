@@ -144,7 +144,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     #[cfg(feature = "startup-diagnostics")]
     hbc_rs::platform::diagnostics::mark_fp_state("FP AFTER HEAP ON", "FP AFTER HEAP OFF");
 
-    #[cfg(feature = "startup-diagnostics")]
+    #[cfg(all(feature = "startup-diagnostics", not(feature = "startup-conf-first")))]
     {
         hbc_rs::platform::diagnostics::begin_reporting();
         if hbc_rs::platform::diagnostics::startup_checkpoint() == Some(false) {
@@ -152,11 +152,19 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
         }
     }
 
-    #[cfg(feature = "startup-diagnostics")]
+    #[cfg(all(feature = "startup-diagnostics", not(feature = "startup-conf-first")))]
     hbc_rs::platform::diagnostics::mark("CONF START");
-    #[cfg(feature = "startup-diagnostics")]
+    #[cfg(all(feature = "startup-diagnostics", not(feature = "startup-conf-first")))]
     hbc_rs::platform::diagnostics::event("CONF MARK RETURNED");
+    #[cfg(feature = "startup-conf-first")]
+    hbc_rs::platform::diagnostics::local_marker("CONF START LOCAL");
     let _ = ogc_conf::init();
+    #[cfg(feature = "startup-conf-first")]
+    {
+        hbc_rs::platform::diagnostics::local_marker("CONF RETURNED LOCAL");
+        hbc_rs::platform::diagnostics::begin_reporting();
+        hbc_rs::platform::diagnostics::startup_checkpoint();
+    }
     #[cfg(feature = "startup-diagnostics")]
     hbc_rs::platform::diagnostics::mark("CONF READY");
     #[cfg(feature = "startup-diagnostics")]
