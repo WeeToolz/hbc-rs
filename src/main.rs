@@ -2195,11 +2195,9 @@ fn update_controller_dashboard_with_request(
 ) -> bool {
     let was_open = controller_dashboard.is_open();
     let old_slots = *controller_dashboard.slots();
-    let (consumed, search) = controller_dashboard.update(
-        snapshot,
-        hbc_rs::platform::input::take_console_sync_press() || find_requested,
-        can_open,
-    );
+    let sync_pressed = hbc_rs::platform::input::take_console_sync_press();
+    let (consumed, search) =
+        controller_dashboard.update(snapshot, sync_pressed || find_requested, can_open);
     let open = controller_dashboard.is_open();
     if was_open != open || open && old_slots != *controller_dashboard.slots() {
         let (wired, wireless) = controller_dashboard.slots().iter().enumerate().fold(
@@ -2226,8 +2224,12 @@ fn update_controller_dashboard_with_request(
     }
     if search {
         let diagnostics = wpad_sys::bluetooth_diagnostics();
-        let accepted = diagnostics.searching
-            || wpad_sys::search_bluetooth_hid() == wpad_sys::WPAD_ERR_NONE as i32;
+        let accepted = if sync_pressed {
+            wpad_sys::search() == wpad_sys::WPAD_ERR_NONE as i32
+        } else {
+            diagnostics.searching
+                || wpad_sys::search_bluetooth_hid() == wpad_sys::WPAD_ERR_NONE as i32
+        };
         controller_dashboard.discovery_requested(accepted, diagnostics.hci_command_failures);
         ogc_system::report(format_args!(
             "HBC_UI_EVENT v=1 name=controller_discovery accepted={}\n",

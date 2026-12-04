@@ -53,10 +53,26 @@ pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDas
     label(
         frame,
         x + 10.0,
-        y + 198.0,
-        "Join: 1+2, L+R or SL+SR",
+        y + 190.0,
+        "Bluetooth: Find Controllers, then hold its Pair button.",
         1.0,
-        WHITE,
+        PALE,
+    );
+    label(
+        frame,
+        x + 10.0,
+        y + 205.0,
+        "Wii Remote: press red SYNC on the Wii, then on the remote.",
+        1.0,
+        PALE,
+    );
+    label(
+        frame,
+        x + 10.0,
+        y + 220.0,
+        "Paired Bluetooth pad: press L+R to reconnect.",
+        1.0,
+        PALE,
     );
 }
 
@@ -156,6 +172,30 @@ pub fn controller_dashboard_frame(width: u16, dashboard: &ControllerDashboard) -
         },
     );
     action(&mut frame, right - 70.0, "Back", "Home / Wired B");
+    centered(
+        &mut frame,
+        mid,
+        420.0,
+        "Bluetooth pad: Find Controllers, then hold its Pair button.",
+        1.5,
+        PALE,
+    );
+    centered(
+        &mut frame,
+        mid,
+        438.0,
+        "Wii Remote: press red SYNC on the Wii, then on the remote.",
+        1.5,
+        PALE,
+    );
+    centered(
+        &mut frame,
+        mid,
+        456.0,
+        "Already paired? Press L+R on the Bluetooth pad to reconnect.",
+        1.5,
+        PALE,
+    );
     frame
 }
 
