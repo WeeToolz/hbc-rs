@@ -1,6 +1,7 @@
 # HBC Reborn parity work
 
-Use the local HBC Reborn C checkout at `90025e8fe503` as the reference.
+Use the local HBC Reborn C checkout at `b6d3535` as the reference. Reviews
+against `90025e8fe503` remain historical until checked against this revision.
 The [parity ledger](../generated/parity-status.md) records coverage, source
 review, and verification. Use this list for the order of work.
 
@@ -24,6 +25,21 @@ or protocol with Reborn, test both behaviors.
   app handoff, System Menu return, and power actions.
 
 ## Changes to make
+
+The upstream update includes app badges, USB keyboard input, Mii features,
+network recovery, device removal, and the USB guard. Compare
+each change with the Rust production path before marking it complete. The Rust
+receiver now half-closes completed TCP connections and waits up to one second
+for the peer. Host tests cover its bounded wait and cleanup errors. The
+[Dolphin run](evidence/2026-12-04-upstream-close-dolphin/result.json) checked
+five interrupted uploads followed by a new client, plus input replies. It did
+not measure close timing. Physical Wii verification remains open. Rust's DOL
+parser already rejects an entry point outside its loaded sections.
+HBCU discovery now replies on UDP port 4299 and checks the query, source port,
+and local subnet. The [Dolphin result](evidence/2026-12-04-hbcu-final/result.json)
+checks the reply and malformed queries. HBCS now also reports a changing
+`uptime_ms`. Broadcast discovery and the IOS source address length still need
+physical Wii checks; a current C control remains open.
 
 1. **Verify the connected HOME overlay against Reborn.**
    Rust now pauses the browser, preserves the displayed frame, stops rumble,

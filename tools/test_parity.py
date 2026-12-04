@@ -10,6 +10,15 @@ import parity
 
 
 class ReferenceTests(unittest.TestCase):
+    def test_reborn_revision_must_match_pin(self):
+        with patch.object(parity, 'reborn_revision', return_value='a' * 40):
+            parity.validate_reborn_revision('a' * 40)
+            with self.assertRaisesRegex(ValueError, 'revision'):
+                parity.validate_reborn_revision('b' * 40)
+
+    def test_report_shows_pinned_revision(self):
+        self.assertIn(parity.REBORN_REVISION, parity.render([]))
+
     def test_status_report_counts_dolphin_and_wii_pending_separately(self):
         row = {'id': 'DATE', 'area': 'date', 'c_ref': 'source#symbol',
                'rust_ref': 'source#symbol', 'coverage': 'partial',

@@ -250,7 +250,7 @@ fn map_pad(mask: u16, out: &mut Buttons) {
     if mask & 0x0800 != 0 {
         out.0 |= Buttons::BROWSE_MODE;
     }
-    if mask & 0x1000 != 0 {
+    if mask & 0x1010 == 0x1010 {
         out.0 |= Buttons::HOME;
     }
     if mask & 0x0040 != 0 {
@@ -319,6 +319,9 @@ fn map_input_masks(
     if pad_sample_valid {
         map_pad(pad_down, &mut mapped.down);
         map_pad(pad_held, &mut mapped.held);
+        if pad_down & 0x1010 != 0 && (pad_down | pad_held) & 0x1010 == 0x1010 {
+            mapped.down.0 |= Buttons::HOME;
+        }
     }
     map_pad(pad_up, &mut mapped.up);
     for (channel, transitions) in wpad.into_iter().enumerate() {
@@ -350,7 +353,6 @@ fn map_normalized_controller_buttons(kind: ControllerKind, mask: u32, out: &mut 
             (ControllerButtons::B, Buttons::BACK),
             (ControllerButtons::X, Buttons::OPTIONS),
             (ControllerButtons::Y, Buttons::BROWSE_MODE),
-            (ControllerButtons::START, Buttons::HOME),
             (ControllerButtons::L, Buttons::PREVIOUS),
             (ControllerButtons::R, Buttons::NEXT),
         ],
@@ -395,6 +397,10 @@ fn map_normalized_controller_buttons(kind: ControllerKind, mask: u32, out: &mut 
         if mask & source.bits() != 0 {
             out.0 |= target;
         }
+    }
+    let gamecube_chord = (ControllerButtons::START | ControllerButtons::Z).bits();
+    if kind == ControllerKind::GameCube && mask & gamecube_chord == gamecube_chord {
+        out.0 |= Buttons::HOME;
     }
     if matches!(
         kind,
@@ -524,6 +530,13 @@ fn map_controller_edges(state: &ogc_controller::ControllerState, mapped: &mut Ma
     map_normalized_controller_buttons(state.kind, state.buttons_down.bits(), &mut mapped.down);
     map_normalized_controller_buttons(state.kind, state.buttons.bits(), &mut mapped.held);
     map_normalized_controller_buttons(state.kind, state.buttons_up.bits(), &mut mapped.up);
+    let chord = (ControllerButtons::START | ControllerButtons::Z).bits();
+    if state.kind == ControllerKind::GameCube
+        && state.buttons_down.bits() & chord != 0
+        && (state.buttons_down.bits() | state.buttons.bits()) & chord == chord
+    {
+        mapped.down.0 |= Buttons::HOME;
+    }
 }
 
 #[cfg(target_arch = "powerpc")]
@@ -769,14 +782,13 @@ pub fn scan_with_snapshot() -> Result<(InputFrame, ControllerSnapshot), InputSca
 
     let mut pointer = None;
     let mut pointer_pressed = false;
-    let pad_sample_valid = gamecube_sample_valid(core::array::from_fn(|channel| {
+    let pad_valid = core::array::from_fn(|channel| {
         raw.pad_status[channel].err == ogc_input::PAD_ERR_NONE as i8
-    }));
+    });
+    let pad_sample_valid = gamecube_sample_valid(pad_valid);
     let mut stick_scroll = gamecube_stick_scroll(
         core::array::from_fn(|channel| raw.pad_status[channel].stick_y),
-        core::array::from_fn(|channel| {
-            raw.pad_status[channel].err == ogc_input::PAD_ERR_NONE as i8
-        }),
+        pad_valid,
     );
     if let Some(owner) = owner {
         if let Some(state) = raw.wpad_data[owner].as_ref() {
@@ -798,6 +810,7 @@ pub fn scan_with_snapshot() -> Result<(InputFrame, ControllerSnapshot), InputSca
         raw.pad_buttons_down,
         raw.pad_buttons_held,
         raw.pad_buttons_up,
+        pad_valid,
     );
     let mut mapped = map_input_masks(
         pad_down,
@@ -868,8 +881,17 @@ fn gamecube_pad_input(
     down: [u16; MAX_GAMECUBE_CONTROLLERS],
     held: [u16; MAX_GAMECUBE_CONTROLLERS],
     up: [u16; MAX_GAMECUBE_CONTROLLERS],
+    valid: [bool; MAX_GAMECUBE_CONTROLLERS],
 ) -> (u16, u16, u16) {
-    (down[0], held[0], up[0])
+    (
+        down.into_iter()
+            .zip(valid)
+            .fold(0, |all, (value, valid)| all | if valid { value } else { 0 }),
+        held.into_iter()
+            .zip(valid)
+            .fold(0, |all, (value, valid)| all | if valid { value } else { 0 }),
+        up.into_iter().fold(0, |all, value| all | value),
+    )
 }
 
 #[cfg(any(target_arch = "powerpc", test))]
@@ -877,16 +899,29 @@ fn gamecube_stick_scroll(
     stick_y: [i8; MAX_GAMECUBE_CONTROLLERS],
     valid: [bool; MAX_GAMECUBE_CONTROLLERS],
 ) -> i32 {
-    if valid[0] {
-        deadzone(i32::from(stick_y[0]))
-    } else {
-        0
-    }
+    stick_y
+        .into_iter()
+        .zip(valid)
+        .filter(|(_, valid)| *valid)
+        .map(|(stick, _)| deadzone(i32::from(stick)))
+        .sum()
 }
 
 #[cfg(any(target_arch = "powerpc", test))]
 fn gamecube_sample_valid(valid: [bool; MAX_GAMECUBE_CONTROLLERS]) -> bool {
-    valid[0]
+    valid.into_iter().any(|present| present)
+}
+
+/// In the open HOME overlay, GameCube Start acts as HOME on its own.
+#[cfg(any(target_arch = "powerpc", test))]
+pub fn overlay_gamecube_start(snapshot: &ControllerSnapshot) -> bool {
+    snapshot.controllers().iter().any(|controller| {
+        matches!(
+            controller.source,
+            ControllerSource::GameCube(_) | ControllerSource::UsbGameCube { .. }
+        ) && controller.connected
+            && controller.buttons_down.contains(ControllerButtons::START)
+    })
 }
 
 #[cfg(target_arch = "powerpc")]
@@ -946,6 +981,65 @@ fn extension_from_raw_type(expansion: i32) -> Option<Extension> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn overlay_accepts_start_from_a_connected_gamecube_port() {
+        let mut snapshot = ControllerSnapshot::empty();
+        let mut state = ogc_controller::ControllerState::empty();
+        state.source = ControllerSource::GameCube(2);
+        state.connected = true;
+        state.buttons_down = ControllerButtons::START;
+        snapshot.push(state);
+        assert!(overlay_gamecube_start(&snapshot));
+        let mut disconnected = ControllerSnapshot::empty();
+        state.connected = false;
+        disconnected.push(state);
+        assert!(!overlay_gamecube_start(&disconnected));
+    }
+
+    #[test]
+    fn usb_gamecube_home_uses_the_same_chord() {
+        let mut state = ogc_controller::ControllerState::empty();
+        state.source = ControllerSource::UsbGameCube {
+            adapter_slot: 0,
+            port: 1,
+        };
+        state.kind = ControllerKind::GameCube;
+        state.connected = true;
+        state.buttons_down = ControllerButtons::START;
+        state.buttons = ControllerButtons::START;
+        let mut mapped = MappedInput::default();
+        map_controller_edges(&state, &mut mapped);
+        assert_eq!(mapped.down.0 & Buttons::HOME, 0);
+        state.buttons = ControllerButtons::START | ControllerButtons::Z;
+        let mut mapped = MappedInput::default();
+        map_controller_edges(&state, &mut mapped);
+        assert_ne!(mapped.down.0 & Buttons::HOME, 0);
+        state.buttons_down = ControllerButtons::Z;
+        let mut mapped = MappedInput::default();
+        map_controller_edges(&state, &mut mapped);
+        assert_ne!(mapped.down.0 & Buttons::HOME, 0);
+    }
+    #[test]
+    fn gamecube_home_requires_z_and_start_in_either_order() {
+        let no_wpad = [RawWpadTransitions::default(); 4];
+        for (down, held, expected) in [
+            (0x1000, 0x1000, false),
+            (0x0010, 0x0010, false),
+            (0x1000, 0x1010, true),
+            (0x0010, 0x1010, true),
+            (0x1010, 0x1010, true),
+            (0, 0x1010, false),
+        ] {
+            let mapped = map_input_masks(down, held, 0, no_wpad, None, true);
+            assert_eq!(
+                mapped.down.0 & Buttons::HOME != 0,
+                expected,
+                "down={down:x} held={held:x}"
+            );
+        }
+        assert!(map_buttons(0x1010, 0).contains(Input::Home));
+        assert!(!map_buttons(0x1000, 0).contains(Input::Home));
+    }
     use super::*;
 
     #[test]
@@ -1057,6 +1151,7 @@ mod tests {
                 | ControllerButtons::Y.bits()
                 | ControllerButtons::UP.bits()
                 | ControllerButtons::START.bits()
+                | ControllerButtons::Z.bits()
                 | ControllerButtons::L.bits()
                 | ControllerButtons::R.bits(),
             &mut gamecube,
@@ -1278,11 +1373,11 @@ mod tests {
     }
 
     #[test]
-    fn gamecube_input_uses_only_port_zero_as_reborn_does() {
+    fn gamecube_input_combines_all_ports() {
         let down = [0x0100, 0x0200, 0x0800, 0x0001];
         let held = [0x0100, 0x0200, 0x0800, 0x0001];
         let up = [0x0100, 0x0200, 0x0800, 0x0001];
-        let (down, held, up) = gamecube_pad_input(down, held, up);
+        let (down, held, up) = gamecube_pad_input(down, held, up, [true; 4]);
         let mapped = map_input_masks(
             down,
             held,
@@ -1292,24 +1387,38 @@ mod tests {
             true,
         );
 
-        assert_eq!(mapped.down.0, Buttons::CONFIRM);
+        assert_eq!(down, 0x0b01);
+        assert_eq!(
+            mapped.down.0,
+            Buttons::CONFIRM | Buttons::BACK | Buttons::BROWSE_MODE | Buttons::LEFT
+        );
         assert_eq!(mapped.held, mapped.down);
         assert_eq!(mapped.up, mapped.down);
-    }
-
-    #[test]
-    fn gamecube_stick_scroll_uses_only_port_zero_as_reborn_does() {
-        assert_eq!(gamecube_stick_scroll([20, 80, -20, 40], [true; 4]), 10);
         assert_eq!(
-            gamecube_stick_scroll([80, 20, -20, 40], [false, true, true, true]),
-            0
+            gamecube_pad_input(
+                [0x100, 0x200, 0, 0],
+                [0x100, 0x200, 0, 0],
+                [0x100, 0x200, 0, 0],
+                [false, true, false, false]
+            ),
+            (0x200, 0x200, 0x300)
         );
     }
 
     #[test]
-    fn gamecube_sample_validity_uses_only_port_zero_as_reborn_does() {
+    fn gamecube_stick_scroll_combines_valid_ports() {
+        assert_eq!(gamecube_stick_scroll([20, 80, -20, 40], [true; 4]), 100);
+        assert_eq!(
+            gamecube_stick_scroll([80, 20, -20, 40], [false, true, true, true]),
+            30
+        );
+    }
+
+    #[test]
+    fn gamecube_sample_validity_accepts_any_port() {
         assert!(gamecube_sample_valid([true, false, false, false]));
-        assert!(!gamecube_sample_valid([false, true, true, true]));
+        assert!(gamecube_sample_valid([false, true, true, true]));
+        assert!(!gamecube_sample_valid([false; 4]));
     }
 
     #[test]

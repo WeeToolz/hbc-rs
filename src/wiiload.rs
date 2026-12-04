@@ -295,6 +295,53 @@ pub fn socket_would_block(result: i32) -> bool {
 }
 
 #[cfg_attr(not(any(target_arch = "powerpc", test)), allow(dead_code))]
+pub(crate) fn discovery_query(query: &[u8], port: u16, peer: u32, local: u32) -> bool {
+    query.len() == 16
+        && &query[..4] == b"HBCU"
+        && query[4] == 0
+        && port != WIILOAD_TCP_PORT
+        && local & 0xffff_0000 != 0
+        && same_local_subnet_16(peer, local)
+}
+
+#[cfg_attr(not(any(target_arch = "powerpc", test)), allow(dead_code))]
+pub(crate) fn discovery_reply(local: u32) -> [u8; 28] {
+    let mut reply = *b"HBCU\x01\x00\x10\x00\x00\x00\x00\x00Homebrew Channel";
+    reply[8..12].copy_from_slice(&local.to_be_bytes());
+    reply
+}
+
+#[cfg_attr(not(any(target_arch = "powerpc", test)), allow(dead_code))]
+pub(crate) fn finish_tcp_connection(
+    mut shutdown: impl FnMut() -> i32,
+    mut read: impl FnMut() -> i32,
+    mut wait: impl FnMut(),
+    mut now_ms: impl FnMut() -> u64,
+    mut close: impl FnMut() -> i32,
+) -> Result<(), i32> {
+    let shutdown_result = shutdown();
+    let mut error = (shutdown_result < 0).then_some(shutdown_result);
+    if error.is_none() {
+        let start = now_ms();
+        while now_ms().wrapping_sub(start) < 1_000 {
+            let result = read();
+            if socket_would_block(result) {
+                wait();
+            } else if result <= 0 {
+                if result < 0 {
+                    error = Some(result);
+                }
+                break;
+            }
+        }
+    }
+    let close_result = close();
+    error
+        .or((close_result < 0).then_some(close_result))
+        .map_or(Ok(()), Err)
+}
+
+#[cfg_attr(not(any(target_arch = "powerpc", test)), allow(dead_code))]
 pub(crate) fn try_claim_payload(lock: &AtomicBool) -> bool {
     lock.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
         .is_ok()
@@ -483,6 +530,7 @@ pub(crate) struct RebornStatusSnapshot<'a> {
     pub tcp_stack_used: u32,
     pub net_starts: u32,
     pub time: u64,
+    pub uptime_ms: u32,
     pub ip: [u8; 4],
     pub completed: u32,
     pub total: u32,
@@ -514,6 +562,7 @@ pub(crate) fn reborn_status_json(snapshot: RebornStatusSnapshot<'_>) -> alloc::s
         tcp_stack_used,
         net_starts,
         time,
+        uptime_ms,
         ip,
         completed,
         total,
@@ -561,7 +610,7 @@ pub(crate) fn reborn_status_json(snapshot: RebornStatusSnapshot<'_>) -> alloc::s
     }
     inserted.push(']');
     alloc::format!(
-        "{{\"version\":\"{version}\",\"proto\":6,\"ios\":{ios},\"ios_revision\":{ios_revision},\"ahbprot\":{ahbprot},\"arena1_free\":{arena1_free},\"arena2_free\":{arena2_free},\"heap_free\":{heap_free},\"tcp_stack_used\":{tcp_stack_used},\"tcp_stack_size\":{tcp_stack_size},\"init_ms\":{init_ms},\"scan_ms\":{scan_ms},\"ip\":{ip},\"net_starts\":{net_starts},\"apps\":{apps},\"device\":{device},\"inserted\":{inserted},\"log\":{log},\"lastlog\":{lastlog},\"crash\":{crash},\"upload\":{upload},\"network\":\"{network}\",\"receive\":{{\"completed\":{completed},\"total\":{total}}},\"transfer_style\":\"{transfer_style}\",\"time\":{time}}}"
+        "{{\"version\":\"{version}\",\"proto\":6,\"ios\":{ios},\"ios_revision\":{ios_revision},\"ahbprot\":{ahbprot},\"arena1_free\":{arena1_free},\"arena2_free\":{arena2_free},\"heap_free\":{heap_free},\"tcp_stack_used\":{tcp_stack_used},\"tcp_stack_size\":{tcp_stack_size},\"init_ms\":{init_ms},\"scan_ms\":{scan_ms},\"ip\":{ip},\"net_starts\":{net_starts},\"apps\":{apps},\"device\":{device},\"inserted\":{inserted},\"log\":{log},\"lastlog\":{lastlog},\"crash\":{crash},\"upload\":{upload},\"network\":\"{network}\",\"receive\":{{\"completed\":{completed},\"total\":{total}}},\"transfer_style\":\"{transfer_style}\",\"time\":{time},\"uptime_ms\":{uptime_ms}}}"
     )
 }
 
@@ -832,6 +881,106 @@ pub fn decode_reborn_upload_metadata(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn discovery_accepts_only_query_from_local_non_service_port() {
+        let mut query = [0u8; 16];
+        query[..4].copy_from_slice(b"HBCU");
+        assert!(super::discovery_query(
+            &query,
+            4000,
+            0xc0a8_0101,
+            0xc0a8_0102
+        ));
+        assert!(!super::discovery_query(
+            &query,
+            4299,
+            0xc0a8_0101,
+            0xc0a8_0102
+        ));
+        assert!(!super::discovery_query(
+            &query,
+            4000,
+            0xc0a9_0101,
+            0xc0a8_0102
+        ));
+        assert!(!super::discovery_query(&query, 4000, 1, 1));
+        query[4] = 1;
+        assert!(!super::discovery_query(
+            &query,
+            4000,
+            0xc0a8_0101,
+            0xc0a8_0102
+        ));
+        assert!(!super::discovery_query(
+            &query[..4],
+            4000,
+            0xc0a8_0101,
+            0xc0a8_0102
+        ));
+    }
+
+    #[test]
+    fn discovery_reply_reports_menu_and_network_address() {
+        assert_eq!(
+            super::discovery_reply(0xc0a8_0102),
+            *b"HBCU\x01\x00\x10\x00\xc0\xa8\x01\x02Homebrew Channel"
+        );
+    }
+    #[test]
+    fn graceful_close_waits_for_peer_and_always_closes() {
+        use core::cell::Cell;
+        let time = Cell::new(0u64);
+        let reads = Cell::new(0);
+        let closes = Cell::new(0);
+        let result = super::finish_tcp_connection(
+            || 0,
+            || {
+                let n = reads.get();
+                reads.set(n + 1);
+                if n < 2 { -6 } else { 0 }
+            },
+            || time.set(time.get() + 10),
+            || time.get(),
+            || {
+                closes.set(closes.get() + 1);
+                0
+            },
+        );
+        assert_eq!(result, Ok(()));
+        assert_eq!(time.get(), 20);
+        assert_eq!(closes.get(), 1);
+    }
+
+    #[test]
+    fn graceful_close_reports_shutdown_failure_and_still_closes() {
+        let closed = core::cell::Cell::new(false);
+        let result = super::finish_tcp_connection(
+            || -5,
+            || 0,
+            || {},
+            || 0,
+            || {
+                closed.set(true);
+                0
+            },
+        );
+        assert_eq!(result, Err(-5));
+        assert!(closed.get());
+    }
+
+    #[test]
+    fn graceful_close_bounds_wait_and_reports_close_error() {
+        let time = core::cell::Cell::new(0u64);
+        let result = super::finish_tcp_connection(
+            || 0,
+            || -6,
+            || time.set(time.get() + 10),
+            || time.get(),
+            || -9,
+        );
+        assert_eq!(time.get(), 1_000);
+        assert_eq!(result, Err(-9));
+    }
     use super::*;
 
     #[test]
@@ -1079,6 +1228,7 @@ mod tests {
                 tcp_stack_used: 736,
                 net_starts: 2,
                 time: 1790100000,
+                uptime_ms: 1234,
                 ip: [192, 168, 1, 20],
                 completed: 31,
                 total: 64,
@@ -1094,7 +1244,7 @@ mod tests {
                 crash: Some(String::from("{\"kind\":\"fatal\"}")),
                 upload: None,
             }),
-            r#"{"version":"1.2.3","proto":6,"ios":58,"ios_revision":6432,"ahbprot":true,"arena1_free":4096,"arena2_free":8192,"heap_free":1024,"tcp_stack_used":736,"tcp_stack_size":32768,"init_ms":2510,"scan_ms":82,"ip":"192.168.1.20","net_starts":2,"apps":17,"device":"usb2","inserted":["sd","usb2"],"log":"192.168.1.82:4405","lastlog":{"why":"fatal","bytes":5},"crash":{"kind":"fatal"},"upload":null,"network":"receiving","receive":{"completed":31,"total":64},"transfer_style":"scroll","time":1790100000}"#
+            r#"{"version":"1.2.3","proto":6,"ios":58,"ios_revision":6432,"ahbprot":true,"arena1_free":4096,"arena2_free":8192,"heap_free":1024,"tcp_stack_used":736,"tcp_stack_size":32768,"init_ms":2510,"scan_ms":82,"ip":"192.168.1.20","net_starts":2,"apps":17,"device":"usb2","inserted":["sd","usb2"],"log":"192.168.1.82:4405","lastlog":{"why":"fatal","bytes":5},"crash":{"kind":"fatal"},"upload":null,"network":"receiving","receive":{"completed":31,"total":64},"transfer_style":"scroll","time":1790100000,"uptime_ms":1234}"#
         );
         assert_eq!(
             reborn_status_json(RebornStatusSnapshot {
@@ -1115,6 +1265,7 @@ mod tests {
                 tcp_stack_used: 0,
                 net_starts: 0,
                 time: 0,
+                uptime_ms: 0,
                 ip: [0, 0, 0, 0],
                 completed: 0,
                 total: 0,
@@ -1124,7 +1275,7 @@ mod tests {
                 crash: None,
                 upload: None,
             }),
-            r#"{"version":"1.2.3","proto":6,"ios":0,"ios_revision":0,"ahbprot":false,"arena1_free":0,"arena2_free":0,"heap_free":0,"tcp_stack_used":0,"tcp_stack_size":0,"init_ms":0,"scan_ms":0,"ip":"0.0.0.0","net_starts":0,"apps":0,"device":null,"inserted":[],"log":null,"lastlog":null,"crash":null,"upload":null,"network":"network_unavailable","receive":{"completed":0,"total":0},"transfer_style":"none","time":0}"#
+            r#"{"version":"1.2.3","proto":6,"ios":0,"ios_revision":0,"ahbprot":false,"arena1_free":0,"arena2_free":0,"heap_free":0,"tcp_stack_used":0,"tcp_stack_size":0,"init_ms":0,"scan_ms":0,"ip":"0.0.0.0","net_starts":0,"apps":0,"device":null,"inserted":[],"log":null,"lastlog":null,"crash":null,"upload":null,"network":"network_unavailable","receive":{"completed":0,"total":0},"transfer_style":"none","time":0,"uptime_ms":0}"#
         );
     }
 

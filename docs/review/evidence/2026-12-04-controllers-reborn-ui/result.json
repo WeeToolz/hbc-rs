@@ -1,0 +1,108 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": false,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/app-browser.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/app-details.png"
+    },
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/browser-before-home.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/home-open.png"
+    },
+    {
+      "name": "controller-dashboard-open",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/controller-dashboard-open.png"
+    },
+    {
+      "name": "controller-dashboard-joined",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/controller-dashboard-joined.png"
+    },
+    {
+      "name": "controller-dashboard-discovery",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/controller-dashboard-discovery.png"
+    },
+    {
+      "name": "controller-dashboard-closed",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/controller-dashboard-closed.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-reborn-ui/browser-after-home.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/tmp/hbc-controllers-20261204",
+      "path": "sd:/apps/hbc-controllers-20261204/boot.dol",
+      "bytes": 2704416,
+      "sha256": "4b45b45a6fec1d8dee8b1dc965cadfba6258d48b11d9eb8918a4954cc8ef1d59"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-m7u2_xex/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-m7u2_xex",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "Dolphin.Core.SIDevice0=0",
+    "-C",
+    "Dolphin.Core.SIDevice2=6",
+    "-C",
+    "SYSCONF.IPL.AR=True",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc000000002c000000000000000000000000",
+  "home_frame_sha256": "0becb1cbcd63be860886eba6ee0fd827db70a36166b791d3ca70bba133515918",
+  "error": "HBC HOME overlay was not observed; recent events=[{'name': 'bubble_target', 'x': '619', 'y': '474'}, {'name': 'home_overlay', 'open': '1'}, {'name': 'controller_dashboard', 'open': '1', 'wired': '4', 'wireless': '0'}, {'name': 'controller_dashboard', 'open': '1', 'wired': '4', 'wireless': '1'}, {'name': 'controller_discovery', 'accepted': '1'}, {'name': 'controller_dashboard', 'open': '0', 'wired': '4', 'wireless': '1'}, {'name': 'home_close', 'phase': 'Strip'}, {'name': 'home_overlay', 'open': '0'}]",
+  "failure_stop": "T0540:8015f3cc;01:80501888;",
+  "failure_pc": 2148922316,
+  "failure_lr": 2148922316,
+  "failure_stack": [
+    {
+      "sp": 2152732744,
+      "saved_lr": 2148927820
+    },
+    {
+      "sp": 2152732808,
+      "saved_lr": 2148922272
+    },
+    {
+      "sp": 2152732840,
+      "saved_lr": 2148935420
+    },
+    {
+      "sp": 2152732856,
+      "saved_lr": 0
+    }
+  ],
+  "dolphin_exit_code": 0
+}

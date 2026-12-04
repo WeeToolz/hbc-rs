@@ -21,7 +21,9 @@ use crate::wiiload::{
 use libdb_sys::wii_network::CooperativeControl;
 use ogc_lwp::{ThreadHandle, sys as lwp_sys};
 use ogc_network::sys::{F_GETFL, F_SETFL};
-use ogc_network::{self as network, AF_INET, O_NONBLOCK, PF_INET, SOCK_STREAM, SockaddrIn};
+use ogc_network::{
+    self as network, AF_INET, O_NONBLOCK, PF_INET, SOCK_DGRAM, SOCK_STREAM, SockaddrIn,
+};
 use ogc_usbgecko as usbgecko;
 
 const LISTEN_BACKLOG: u32 = 3;
@@ -352,6 +354,14 @@ fn remote_now_ms() -> u64 {
 }
 
 static STARTED: AtomicBool = AtomicBool::new(false);
+static BOOT_START_MS: AtomicU32 = AtomicU32::new(0);
+
+pub fn set_boot_start_ticks(ticks: u64) {
+    BOOT_START_MS.store(
+        (ticks / (lwp_sys::TICKS_PER_SECOND / 1000)) as u32,
+        Ordering::Release,
+    );
+}
 static mut THREAD: lwp_sys::LwpThread = lwp_sys::LWP_THREAD_NULL;
 
 #[repr(align(32))]
@@ -596,6 +606,19 @@ fn worker_main(shared: &Shared) -> ReceiverStatus {
             return finish_worker(shared, None, ReceiverStatus::ListenerError);
         }
     };
+    let mut discovery = match create_discovery() {
+        Ok(socket) => Some(socket),
+        Err(error) => {
+            ogc_system::report(format_args!(
+                "HBC: discovery {} failed: {}\n",
+                error.stage, error.code
+            ));
+            if let Some(cleanup) = error.cleanup {
+                record_cleanup_error(shared, cleanup);
+            }
+            None
+        }
+    };
     #[cfg(feature = "debugger-network")]
     let mut debugger_diagnostics = libdb_sys::wii_network::ListenerDiagnostics::new();
     #[cfg(feature = "debugger-network")]
@@ -629,6 +652,15 @@ fn worker_main(shared: &Shared) -> ReceiverStatus {
     let mut debugger_poll_enabled = true;
 
     while !shared.is_stopped() {
+        if let Some(socket) = discovery {
+            if let Err(error) = poll_discovery(socket, local_ip) {
+                ogc_system::report(format_args!("HBC: discovery failed: {}\n", error));
+                if let Err(cleanup) = close_socket(socket) {
+                    record_cleanup_error(shared, cleanup);
+                }
+                discovery = None;
+            }
+        }
         #[cfg(feature = "debugger-network")]
         if debugger_poll_enabled && let Some(transport) = debugger_transport.as_mut() {
             let now_ms = lwp_sys::now_ticks() / (lwp_sys::TICKS_PER_SECOND / 1000);
@@ -705,7 +737,7 @@ fn worker_main(shared: &Shared) -> ReceiverStatus {
         );
         shared.receive_completed.store(0, Ordering::Release);
         shared.receive_total.store(0, Ordering::Release);
-        if let Err(error) = close_socket(client) {
+        if let Err(error) = close_client(client) {
             record_cleanup_error(shared, error);
             terminal_status = ReceiverStatus::CleanupError;
             break;
@@ -738,6 +770,11 @@ fn worker_main(shared: &Shared) -> ReceiverStatus {
     #[cfg(feature = "debugger-network")]
     if let Some(transport) = debugger_transport.as_mut() {
         close_debugger_transport(shared, transport, &mut debugger_diagnostics);
+    }
+    if let Some(socket) = discovery {
+        if let Err(error) = close_socket(socket) {
+            record_cleanup_error(shared, error);
+        }
     }
     finish_worker(shared, Some(listener), terminal_status)
 }
@@ -773,8 +810,70 @@ struct ListenerCreateError {
     cleanup: Option<i32>,
 }
 
-fn create_listener() -> Result<i32, ListenerCreateError> {
-    let socket = network::socket(PF_INET, SOCK_STREAM, 0);
+fn create_discovery() -> Result<i32, ListenerCreateError> {
+    create_bound_socket(SOCK_DGRAM, 0)
+}
+
+fn poll_discovery(socket: i32, local_ip: u32) -> Result<(), i32> {
+    let raw = network::socket_raw_fd(socket).ok_or(-1)?;
+    for _ in 0..8 {
+        let mut query = [0u8; 17];
+        let mut peer = SockaddrIn::default();
+        let mut length = core::mem::size_of::<SockaddrIn>() as network::SockLenT;
+        // Keep the address length returned by IOS. Real Wiis can return eight bytes.
+        let received = unsafe {
+            network::sys::net_recvfrom(
+                raw,
+                query.as_mut_ptr().cast(),
+                query.len() as i32,
+                0,
+                (&mut peer as *mut SockaddrIn).cast(),
+                &mut length,
+            )
+        };
+        if socket_would_block(received) {
+            return Ok(());
+        }
+        if received < 0 {
+            return Err(received);
+        }
+        if received as usize > query.len() {
+            return Err(-1);
+        }
+        if length < 8 || length as usize > core::mem::size_of::<SockaddrIn>() {
+            return Err(-1);
+        }
+        if !crate::wiiload::discovery_query(
+            &query[..received as usize],
+            u16::from_be(peer.sin_port),
+            peer.sin_addr.s_addr,
+            local_ip,
+        ) {
+            continue;
+        }
+        let reply = crate::wiiload::discovery_reply(local_ip);
+        let sent = unsafe {
+            network::sys::net_sendto(
+                raw,
+                reply.as_ptr().cast(),
+                reply.len() as i32,
+                0,
+                (&mut peer as *mut SockaddrIn).cast(),
+                length,
+            )
+        };
+        if sent < 0 {
+            return Err(sent);
+        }
+        if sent as usize != reply.len() {
+            return Err(-1);
+        }
+    }
+    Ok(())
+}
+
+fn create_bound_socket(kind: u32, address_ip: u32) -> Result<i32, ListenerCreateError> {
+    let socket = network::socket(PF_INET, kind, 0);
     if socket < 0 {
         return Err(ListenerCreateError {
             stage: "socket",
@@ -822,9 +921,7 @@ fn create_listener() -> Result<i32, ListenerCreateError> {
         sin_len: core::mem::size_of::<SockaddrIn>() as u8,
         sin_family: AF_INET as u8,
         sin_port: WIILOAD_TCP_PORT.to_be(),
-        sin_addr: network::InAddr {
-            s_addr: network::get_host_ip(),
-        },
+        sin_addr: network::InAddr { s_addr: address_ip },
         ..SockaddrIn::default()
     };
     let bind = network::bind_addr(socket, &address);
@@ -835,6 +932,11 @@ fn create_listener() -> Result<i32, ListenerCreateError> {
             cleanup: close_socket(socket).err(),
         });
     }
+    Ok(socket)
+}
+
+fn create_listener() -> Result<i32, ListenerCreateError> {
+    let socket = create_bound_socket(SOCK_STREAM, network::get_host_ip())?;
     let listen = network::listen(socket, LISTEN_BACKLOG);
     if listen < 0 {
         return Err(ListenerCreateError {
@@ -849,6 +951,17 @@ fn create_listener() -> Result<i32, ListenerCreateError> {
 fn close_socket(socket: i32) -> Result<(), i32> {
     let result = network::close(socket);
     if result < 0 { Err(result) } else { Ok(()) }
+}
+
+fn close_client(socket: i32) -> Result<(), i32> {
+    let mut drain = [0u8; 64];
+    crate::wiiload::finish_tcp_connection(
+        || network::shutdown(socket, 1),
+        || network::recv_slice(socket, &mut drain, 0),
+        || lwp_sys::sleep_ticks((lwp_sys::TICKS_PER_SECOND / 100).max(1)),
+        remote_now_ms,
+        || network::close(socket),
+    )
 }
 
 fn finish_worker(shared: &Shared, listener: Option<i32>, status: ReceiverStatus) -> ReceiverStatus {
@@ -2012,6 +2125,7 @@ fn status_json(shared: &Shared) -> alloc::string::String {
         tcp_stack_used: tcp_stack_used(),
         net_starts: successful_network_starts(),
         time: ogc_system::time(),
+        uptime_ms: (remote_now_ms() as u32).wrapping_sub(BOOT_START_MS.load(Ordering::Acquire)),
         ip,
         completed,
         total,

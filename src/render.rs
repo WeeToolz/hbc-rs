@@ -452,7 +452,7 @@ pub struct HitTarget {
 }
 
 mod controller_dashboard;
-pub use controller_dashboard::controller_dashboard_frame;
+pub use controller_dashboard::{controller_dashboard_frame, draw_controller_roster_panel};
 
 pub struct HomeOverlayStatus<'a> {
     pub version: &'a str,
@@ -609,7 +609,9 @@ pub fn home_overlay_animated_frame(
         height,
         &mut Labels(&mut frame, height - 96, panel_offset),
     );
-    if let Some((x, y)) = hbc_panel {
+    if overlay.page() == crate::home_overlay_app::Page::Hbc
+        && let Some((x, y)) = hbc_panel
+    {
         for (index, (label, value)) in [
             ("Version", status.version),
             ("IOS", status.ios),

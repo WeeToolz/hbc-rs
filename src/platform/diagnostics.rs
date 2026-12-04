@@ -210,7 +210,11 @@ struct ReportIdentity {
 const PROGRESS_TEXT_LIMIT: usize = 256;
 const RECOVERY_THREAD_PRIORITY: u8 = 127;
 
-#[cfg(any(test, feature = "recovery-validation", feature = "recovery-scan-validation"))]
+#[cfg(any(
+    test,
+    feature = "recovery-validation",
+    feature = "recovery-scan-validation"
+))]
 fn recovery_validation_is_armed(thread: usize, stage: usize) -> bool {
     thread != 0 && stage == 1
 }

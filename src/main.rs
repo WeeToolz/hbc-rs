@@ -34,6 +34,7 @@ fn executable_load_notice(error: &hbc_rs::platform::startup::StartupError) -> St
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     let init_started_at = ogc_lwp::sys::now_ticks();
+    hbc_rs::platform::wiiload::set_boot_start_ticks(init_started_at);
     // Seed the libogc-rs arena bounds and initialize runtime services before
     // reserving the Rust heap from MEM2 or registering hardware callbacks.
     ogc_system::init();
@@ -2292,6 +2293,11 @@ fn run_home_overlay(
                 .map_err(|error| format!("HOME controller scan failed: {error:?}."))?;
             if closing.is_none() {
                 wiiload::merge_remote_input(remote, &mut frame);
+                if input::overlay_gamecube_start(&snapshot)
+                    && !frame.pressed.contains(&hbc_rs::app::Input::Home)
+                {
+                    frame.pressed.push(hbc_rs::app::Input::Home);
+                }
             }
             // Reborn draws HOME in the 640-wide framebuffer at either aspect.
             const HOME_WIDTH: u16 = hbc_rs::render::LOGICAL_WIDTH;
@@ -2553,13 +2559,20 @@ fn run_home_overlay(
             } else {
                 &overlay
             };
-            let mut scene = if dashboard.is_open() {
-                controller_dashboard_scene(dashboard, logical_width)
-            } else {
+            let mut scene = {
                 let minutes = ogc_system::time() / ogc_lwp::sys::TICKS_PER_SECOND / 60;
                 let clock = format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60);
-                hbc_rs::render::home_overlay_animated_frame(
-                    visible_overlay,
+                let mut roster_strip = visible_overlay.clone();
+                if dashboard.is_open() {
+                    roster_strip.show_strip();
+                    update_dashboard_discovery(dashboard);
+                }
+                let mut scene = hbc_rs::render::home_overlay_animated_frame(
+                    if dashboard.is_open() {
+                        &roster_strip
+                    } else {
+                        visible_overlay
+                    },
                     HOME_WIDTH,
                     startup.runtime().theme(),
                     &hbc_rs::render::HomeOverlayStatus {
@@ -2577,25 +2590,25 @@ fn run_home_overlay(
                         _ => -panel_remaining,
                     }) * 440
                         / 256) as i16,
-                )
+                );
+                if dashboard.is_open() {
+                    hbc_rs::render::draw_controller_roster_panel(&mut scene, dashboard);
+                }
+                scene
             };
             if closing.is_none()
                 && !dashboard.is_open()
                 && (overlay.speaker_channel().is_some()
-                    || matches!(overlay.page(), Page::Strip | Page::Hbc))
+                    || matches!(overlay.page(), Page::Strip | Page::Hbc | Page::WiiMote))
                 && let Some(pointer) = frame.pointer
             {
                 scene.pointer_cursor(f32::from(pointer.x), f32::from(pointer.y), false);
             }
             // SAFETY: the backdrop and theme stay live through presentation.
             unsafe {
-                if dashboard.is_open() {
-                    renderer::draw_frame(video, &scene, &[], startup.theme_textures())
-                } else {
-                    renderer::draw_over_backdrop(video, &scene, &backdrop, startup.theme_textures())
-                }
-                .and_then(|()| video.present())
-                .map_err(|error| format!("Could not display HOME: {error:?}."))?;
+                renderer::draw_over_backdrop(video, &scene, &backdrop, startup.theme_textures())
+                    .and_then(|()| video.present())
+                    .map_err(|error| format!("Could not display HOME: {error:?}."))?;
             }
             if let Some((phase, 0)) = presented_close {
                 ogc_system::report(format_args!(
@@ -2635,11 +2648,16 @@ fn controller_dashboard_scene(
     dashboard: &mut hbc_rs::controller_dashboard::ControllerDashboard,
     logical_width: u16,
 ) -> hbc_rs::render::Frame {
+    update_dashboard_discovery(dashboard);
+    hbc_rs::render::controller_dashboard_frame(logical_width, dashboard)
+}
+
+#[cfg(target_arch = "powerpc")]
+fn update_dashboard_discovery(dashboard: &mut hbc_rs::controller_dashboard::ControllerDashboard) {
     let diagnostics = wpad_sys::bluetooth_diagnostics();
     dashboard.observe_discovery(
         diagnostics.searching,
         diagnostics.hci_command_failures,
         diagnostics.failed_opcode == Some(ogc_bt_sync::HciOpcode::INQUIRY),
     );
-    hbc_rs::render::controller_dashboard_frame(logical_width, dashboard)
 }

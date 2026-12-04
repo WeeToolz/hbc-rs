@@ -14,7 +14,52 @@ const BORDER: Color = Color::rgb(133, 162, 179);
 const NAVY: Color = Color::rgb(8, 28, 45);
 const KEY: Color = Color::rgb(27, 63, 85);
 
-// A dot is transparent. A plus sign is a button, stick, or indicator.
+/// Draw the roster over the HOME backdrop using its two-column panel layout.
+pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDashboard) {
+    let x = 20.0;
+    let y = 140.0;
+    super::draw_home_gradient(
+        frame,
+        rect(x, y, 400.0, 236.0),
+        [
+            super::Rgba(31, 70, 92, 255),
+            super::Rgba(19, 39, 51, 255),
+            super::Rgba(4, 10, 15, 255),
+            super::Rgba(18, 41, 55, 255),
+        ],
+    );
+    label(frame, x + 10.0, y + 8.0, "Controllers", 1.0, WHITE);
+    for (index, slot) in dashboard.slots().iter().enumerate() {
+        let left = x + 10.0 + (index % 2) as f32 * 195.0;
+        let top = y + 34.0 + (index / 2) as f32 * 54.0;
+        frame.fill(rect(left, top, 185.0, 48.0), KEY);
+        let player = ["Player 1", "Player 2", "Player 3", "Player 4"][index];
+        label(frame, left + 8.0, top + 6.0, player, 1.0, WHITE);
+        let name = slot.map_or("Not connected", |player| device_art(player.kind).0);
+        label(frame, left + 8.0, top + 25.0, name, 1.0, PALE);
+    }
+    if let Some(status) = dashboard.status() {
+        label(frame, x + 10.0, y + 146.0, status, 1.0, WHITE);
+    }
+    label(
+        frame,
+        x + 10.0,
+        y + 174.0,
+        "Down: Find controllers",
+        1.0,
+        WHITE,
+    );
+    label(frame, x + 205.0, y + 174.0, "Home / B: Back", 1.0, WHITE);
+    label(
+        frame,
+        x + 10.0,
+        y + 198.0,
+        "Join: 1+2, L+R or SL+SR",
+        1.0,
+        WHITE,
+    );
+}
+
 const REMOTE: &[&str] = &[
     ".#####.", "#######", "###+###", "##+++##", "###+###", "#######", "###++##", "#######",
     "##+#+##", "#######", "###++##", "###++##", "#######", "#++####", ".#####.",
@@ -230,3 +275,30 @@ fn silhouette(
         }
     }
 }
+
+#[cfg(test)]
+mod overlay_tests {
+    use super::*;
+
+    #[test]
+    fn roster_panel_shows_four_slots_and_search_actions() {
+        let mut frame = Frame {
+            text_file: Some("test-font".into()),
+            ..Frame::default()
+        };
+        draw_controller_roster_panel(&mut frame, &ControllerDashboard::default());
+        let labels: alloc::vec::Vec<_> = frame
+            .text_runs
+            .iter()
+            .map(|run| run.value.as_str())
+            .collect();
+        assert!(labels.contains(&"Controllers"));
+        for slot in ["Player 1", "Player 2", "Player 3", "Player 4"] {
+            assert!(labels.contains(&slot));
+        }
+        assert!(labels.contains(&"Down: Find controllers"));
+        assert!(labels.contains(&"Home / B: Back"));
+    }
+}
+
+// A dot is transparent. A plus sign is a button, stick, or indicator.

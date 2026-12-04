@@ -1,0 +1,36 @@
+{
+  "dol_sha256": "eddbbc014fac328c06cd6f913fdc249a4b1e5abd94acf53e6a6e6371602b80f4",
+  "success": true,
+  "transport": "HBC TCP input protocol",
+  "control": false,
+  "reborn_keys": false,
+  "reborn_key_transitions": false,
+  "reborn_transfer_style": false,
+  "reborn_screen": false,
+  "reborn_hardware_info": false,
+  "reborn_netlog": false,
+  "reborn_lastlog_empty": false,
+  "reborn_crash_empty": false,
+  "reborn_netlog_app": false,
+  "reborn_file": false,
+  "discovery": {
+    "reply_hex": "4842435501001000c0a80134486f6d6562726577204368616e6e656c",
+    "invalid_queries_rejected": 2
+  },
+  "uptime_ms": [
+    2041,
+    2174
+  ],
+  "cases": [
+    {
+      "case": "discovery",
+      "success": true,
+      "result": 0
+    },
+    {
+      "case": "status-uptime",
+      "success": true,
+      "result": 0
+    }
+  ]
+}

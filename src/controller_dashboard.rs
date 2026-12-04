@@ -136,7 +136,9 @@ fn opens_dashboard(snapshot: &ControllerSnapshot) -> bool {
         .filter(|state| state.connected)
         .any(|state| {
             let chord = match state.source {
-                ControllerSource::GameCube(_) => Buttons::Z | Buttons::START,
+                ControllerSource::GameCube(_) | ControllerSource::UsbGameCube { .. } => {
+                    return false;
+                }
                 _ if matches!(
                     state.kind,
                     ControllerKind::JoyConLeft | ControllerKind::JoyConRight
@@ -176,15 +178,17 @@ mod tests {
     }
 
     #[test]
-    fn hotkey_requires_a_same_controller_edge_and_safe_screen() {
+    fn gamecube_home_chord_does_not_open_dashboard() {
         let chord = Buttons::Z | Buttons::START;
         let held = gamecube(chord, Buttons::empty());
         let pressed = gamecube(chord, Buttons::START);
+        let simultaneous = gamecube(chord, chord);
         let mut dashboard = ControllerDashboard::default();
         assert_eq!(dashboard.update(&held, false, true), (false, false));
         assert_eq!(dashboard.update(&pressed, false, false), (false, false));
-        assert_eq!(dashboard.update(&pressed, false, true), (true, false));
-        assert!(dashboard.is_open());
+        assert_eq!(dashboard.update(&pressed, false, true), (false, false));
+        assert_eq!(dashboard.update(&simultaneous, false, true), (false, false));
+        assert!(!dashboard.is_open());
     }
 
     #[test]

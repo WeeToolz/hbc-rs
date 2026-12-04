@@ -36,6 +36,27 @@ def exchange(host, packet):
         return bytes(reply)
 
 
+def check_discovery(host):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+        client.bind((host, 0))
+        client.settimeout(0.5)
+        for packet in (b"HBCU\1" + bytes(11), b"HBCU" + bytes(13)):
+            client.sendto(packet, (host, 4299))
+            try:
+                client.recvfrom(128)
+            except socket.timeout:
+                continue
+            raise RuntimeError("discovery answered an invalid query")
+        client.settimeout(5)
+        client.sendto(b"HBCU" + bytes(12), (host, 4299))
+        reply, _ = client.recvfrom(128)
+        if (len(reply) != 28 or reply[:8] != b"HBCU\1\0\x10\0"
+                or reply[8:10] != socket.inet_aton(host)[:2]
+                or reply[12:] != b"Homebrew Channel"):
+            raise RuntimeError(f"invalid discovery reply: {reply!r}")
+        return {"reply_hex": reply.hex(), "invalid_queries_rejected": 2}
+
+
 def send_reborn_keys(host, payload):
     packet = (b"HBCK" + len(payload).to_bytes(2, "big")).ljust(16, b"\0") + payload
     if exchange(host, packet) != bytes(8):
@@ -566,6 +587,7 @@ def main():
     parser.add_argument("--reborn-key-transitions", action="store_true", help="check HBCK screen transitions in a diagnostic build")
     parser.add_argument("--reborn-key-eof", action="store_true", help="check an interrupted HBCK body")
     parser.add_argument("--wiiload-eof", action="store_true", help="check interrupted Wiiload reads")
+    parser.add_argument("--discovery", action="store_true", help="check UDP discovery replies")
     parser.add_argument("--wiiload-receive-results", action="store_true",
                         help="check HBCS results for receive and decompression errors")
     parser.add_argument("--wiiload-metadata-lifetime", action="store_true",
@@ -671,6 +693,18 @@ def main():
             if "panic" in text.lower(): raise RuntimeError("guest panic during startup")
             time.sleep(.25)
         else: raise RuntimeError("guest listener did not become ready")
+        if args.discovery:
+            result["discovery"] = check_discovery(args.host)
+            first = reborn_status(args.host).get("uptime_ms")
+            time.sleep(.1)
+            second = reborn_status(args.host).get("uptime_ms")
+            if type(first) is not int or type(second) is not int or not 0 <= first < second:
+                raise RuntimeError(f"invalid HBCS uptime: {first!r}, {second!r}")
+            result["uptime_ms"] = [first, second]
+            result["cases"] = [{"case": "discovery", "success": True, "result": 0},
+                               {"case": "status-uptime", "success": True, "result": 0}]
+            result["success"] = True
+            raise ReferenceComplete
         if args.wiiload_metadata_lifetime:
             result["wiiload_metadata_lifetime"] = check_upload_metadata_lifetime(args.host)
             result["cases"] = [{"case": "wiiload-metadata-lifetime", "success": True, "result": 0}]

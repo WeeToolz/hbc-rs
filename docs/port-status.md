@@ -15,13 +15,11 @@ order of the remaining changes.
 
 The current source reference is the local
 `/Volumes/SSD/WiiDev/C-sources/hbc-reborn` tree at commit
-`90025e8fe503795f5246392e044e010527879cc6`. Its worktree has local changes to
-`channel/channelapp/config.h`, `tests/test_wiibench.py`, and
-`tools/wii-bench/wiibench.py`; the config change enables debug output. The
-untracked `channel/channelapp/config.h.before-debug` file is not part of the
-source comparison. The parity ledger validator reads this local working tree,
-so later reviews must record any source-tree changes that affect the behavior
-under review.
+`b6d3535` (HBC 1.16.1). Earlier comparisons used `90025e8`; they do not
+establish parity with the newer release. The untracked
+`channel/channelapp/config.h.before-debug` file and stashed local changes are
+not part of the source comparison. The parity ledger validator reads the local
+working tree. Review each changed behavior against the new reference.
 
 The parity target is the running channel application, including the C HBC
 support for SD Gecko adapters in GameCube ports A and B. This is FAT storage

@@ -19,6 +19,12 @@ const REMOTES: [&str; 4] = [
     "Test Wii Remote 3",
     "Test Wii Remote 4",
 ];
+const REMOTES_DISCONNECTED: [&str; 4] = [
+    "Remote 1: Not connected",
+    "Remote 2: Not connected",
+    "Remote 3: Not connected",
+    "Remote 4: Not connected",
+];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Key {
@@ -79,7 +85,7 @@ pub struct Slot {
     pub request: Request,
 }
 
-const STRIP_LABELS: [&str; 5] = ["DEV", "", "Exit", "Shot", "WiiMote"];
+const STRIP_LABELS: [&str; 5] = ["DEV", "", "Exit", "Shot", "Controllers"];
 const DEV_LABELS: [&str; 2] = ["Restart app", "Save"];
 const EXIT_LABELS: [&str; 4] = [
     "The Homebrew Channel",
@@ -101,7 +107,7 @@ const HBC_REQUESTS: [Request; 5] = [
     Request::PowerOff,
     Request::RestartNetwork,
 ];
-const WM_LABELS: [&str; 2] = ["Find remotes", "Disconnect remotes"];
+const WM_LABELS: [&str; 2] = ["Find controllers", "Disconnect remotes"];
 const EXIT_REQUESTS: [Request; 4] = [
     Request::ReturnToHbc,
     Request::ReturnToSystemMenu,
@@ -310,12 +316,16 @@ impl AppHomeOverlay {
             Page::Dev => DEV_LABELS.get(index).copied().unwrap_or(""),
             Page::Exit => EXIT_LABELS.get(index).copied().unwrap_or(""),
             Page::Hbc => HBC_LABELS.get(index).copied().unwrap_or(""),
-            Page::WiiMote => WM_LABELS
-                .iter()
-                .chain(&REMOTES)
-                .nth(index)
-                .copied()
-                .unwrap_or(""),
+            Page::WiiMote if index < WM_LABELS.len() => WM_LABELS[index],
+            Page::WiiMote => {
+                let channel = index - WM_LABELS.len();
+                let labels = if self.remotes.get(channel) == Some(&true) {
+                    &REMOTES
+                } else {
+                    &REMOTES_DISCONNECTED
+                };
+                labels.get(channel).copied().unwrap_or("")
+            }
             Page::SpeakerTest => ["1  ADPCM", "2  PCM", "Play speaker.wav"]
                 .get(index)
                 .copied()
@@ -447,7 +457,8 @@ impl AppHomeOverlay {
                 }
             }
             Some(key @ (Key::Up | Key::Down | Key::Left | Key::Right))
-                if self.page == Page::Hbc =>
+                if self.page == Page::Hbc
+                    || (self.page == Page::WiiMote && self.hbc_bootmii.is_some()) =>
             {
                 self.navigate_hbc(key)
             }
@@ -536,7 +547,11 @@ impl AppHomeOverlay {
     const HBC_PANEL_HEIGHT: usize = 236;
 
     pub(crate) fn hbc_panel_origin(&self, width: usize, height: usize) -> Option<(usize, usize)> {
-        (self.is_open() && self.page == Page::Hbc && width >= 440 && height >= 336)
+        (self.is_open()
+            && (self.page == Page::Hbc
+                || (self.page == Page::WiiMote && self.hbc_bootmii.is_some()))
+            && width >= 440
+            && height >= 336)
             .then(|| (20, height - 104 - Self::HBC_PANEL_HEIGHT))
     }
 
@@ -547,6 +562,22 @@ impl AppHomeOverlay {
 
     fn hbc_button(index: usize) -> (usize, usize) {
         (10 + index % 2 * 195, 112 + index / 2 * 42)
+    }
+
+    fn controllers_button(index: usize) -> (usize, usize) {
+        if index < 2 {
+            (10 + index * 195, 152)
+        } else {
+            (10 + (index - 2) % 2 * 195, 44 + (index - 2) / 2 * 48)
+        }
+    }
+
+    fn panel_button(&self, index: usize) -> (usize, usize) {
+        if self.page == Page::WiiMote {
+            Self::controllers_button(index)
+        } else {
+            Self::hbc_button(index)
+        }
     }
 
     pub fn focus_hbc_button(&mut self, width: usize, height: usize, x: i16, y: i16) -> bool {
@@ -618,11 +649,11 @@ impl AppHomeOverlay {
 
     fn navigate_hbc(&mut self, key: Key) {
         self.confirm = None;
-        let (x, y) = Self::hbc_button(self.selected);
+        let (x, y) = self.panel_button(self.selected);
         self.selected = (0..self.count())
             .filter(|&index| self.enabled(index))
             .filter_map(|index| {
-                let (next_x, next_y) = Self::hbc_button(index);
+                let (next_x, next_y) = self.panel_button(index);
                 let dx = next_x as isize - x as isize;
                 let dy = next_y as isize - y as isize;
                 let (along, side) = match key {
@@ -697,9 +728,18 @@ impl AppHomeOverlay {
             );
         }
         if let Some((x, y)) = self.hbc_panel_origin(width, height) {
-            text.draw_text("The Homebrew Channel", x + 10, y + 8, false);
+            text.draw_text(
+                if self.page == Page::WiiMote {
+                    "Controllers"
+                } else {
+                    "The Homebrew Channel"
+                },
+                x + 10,
+                y + 8,
+                false,
+            );
             for index in 0..self.count() {
-                let (bx, by) = Self::hbc_button(index);
+                let (bx, by) = self.panel_button(index);
                 text.draw_centered_text(
                     self.item_label(index),
                     x + bx + 92,
@@ -714,7 +754,7 @@ impl AppHomeOverlay {
                 Page::Dev => "DEV",
                 Page::Hbc => "The Homebrew Channel",
                 Page::Exit => "Exit",
-                Page::WiiMote => "WiiMote",
+                Page::WiiMote => "Controllers",
                 Page::SpeakerTest => [
                     "Wii Remote 1 Test",
                     "Wii Remote 2 Test",
@@ -827,7 +867,7 @@ impl AppHomeOverlay {
                 kind: ChromeKind::Panel,
             });
             for index in 0..self.count() {
-                let (bx, by) = Self::hbc_button(index);
+                let (bx, by) = self.panel_button(index);
                 let focused = self.selected == index && self.enabled(index);
                 let shade = if focused {
                     85
@@ -904,6 +944,31 @@ fn rectangle(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn controllers_panel_uses_two_columns_and_keeps_disconnected_tests_disabled() {
+        let mut ui = AppHomeOverlay::default();
+        ui.configure_hbc(false);
+        open(&mut ui);
+        ui.tick(Some(Key::Right), false).unwrap();
+        ui.tick(Some(Key::Right), false).unwrap();
+        ui.tick(Some(Key::Confirm), false).unwrap();
+        assert_eq!(ui.page(), Page::WiiMote);
+        assert_eq!(AppHomeOverlay::controllers_button(2), (10, 44));
+        assert_eq!(AppHomeOverlay::controllers_button(3), (205, 44));
+        assert_eq!(AppHomeOverlay::controllers_button(4), (10, 92));
+        assert_eq!(AppHomeOverlay::controllers_button(5), (205, 92));
+        assert!(!ui.item_enabled(2));
+        assert_eq!(ui.item_label(2), "Remote 1: Not connected");
+        ui.set_remotes([true, false, false, false]);
+        assert!(ui.item_enabled(2));
+        assert_eq!(ui.item_label(2), "Test Wii Remote 1");
+        assert!(!ui.item_enabled(3));
+        let (x, y) = ui.hbc_panel_origin(640, 480).unwrap();
+        assert!(ui.focus_hbc_button(640, 480, (x + 20) as i16, (y + 50) as i16));
+        assert_eq!(ui.selected(), 2);
+        ui.tick(Some(Key::Down), false).unwrap();
+        assert_eq!(ui.selected(), 0);
+    }
     use super::*;
     fn open(ui: &mut AppHomeOverlay) {
         ui.tick(Some(Key::Home), true).unwrap();
@@ -1029,7 +1094,7 @@ mod tests {
         assert_eq!(ui.item_label(1), "");
         assert_eq!(ui.item_label(2), "Exit");
         assert_eq!(ui.item_label(3), "Shot");
-        assert_eq!(ui.item_label(4), "WiiMote");
+        assert_eq!(ui.item_label(4), "Controllers");
         ui.tick(Some(Key::Right), false).unwrap();
         assert_eq!(
             ui.tick(Some(Key::Confirm), false),
@@ -1120,7 +1185,7 @@ mod tests {
         ui.tick(Some(Key::Right), false).unwrap();
         ui.tick(Some(Key::Confirm), false).unwrap();
         assert_eq!(ui.page(), Page::WiiMote);
-        assert_eq!(ui.item_label(0), "Find remotes");
+        assert_eq!(ui.item_label(0), "Find controllers");
         assert!(!ui.item_enabled(0));
         assert_eq!(ui.tick(Some(Key::Confirm), false), Ok(FrameAction::None));
         ui.set_capabilities(Capabilities {
