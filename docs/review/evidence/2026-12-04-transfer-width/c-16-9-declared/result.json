@@ -1,0 +1,103 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-reborn-usb-fix/channel/channelapp/channelapp-channel.dol",
+  "sha256": "4dd3893e4068c86f2058f75505aca9e5770154ad6999c5ecc90409e249b9500a",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "browser-before-transfer",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012521-29053153377750.png"
+    },
+    {
+      "name": "themed-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012525-29056438752000.png"
+    },
+    {
+      "name": "scroll-early",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012526-29057539889208.png"
+    },
+    {
+      "name": "scroll-moving",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012528-29059305337041.png"
+    },
+    {
+      "name": "scroll-late",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012530-29061482747333.png"
+    },
+    {
+      "name": "bounce-early",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012531-29062609656875.png"
+    },
+    {
+      "name": "bounce-moving",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012533-29064379865416.png"
+    },
+    {
+      "name": "bounce-late",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012535-29066564305333.png"
+    },
+    {
+      "name": "truncate-early",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012536-29067697079375.png"
+    },
+    {
+      "name": "truncate-moving",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012538-29069480405291.png"
+    },
+    {
+      "name": "truncate-late",
+      "screenshot": "docs/review/evidence/2026-12-04-transfer-width/c-16-9-declared/dolphin-20261204-012540-29071664240333.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-0zxynmoz",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-reborn-usb-fix/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=True",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "transfer": {
+    "filename": "iii-iiiiiiiiiii-WWWWWWWWWWWWWWW-ii-ZZZZ.dol",
+    "theme_sha256": "77f75ed33b9dffda07293098bb3cb6a82f275dc4295cc605ed8a0a4e9675a03b",
+    "bytes_per_transfer": 131072
+  },
+  "dolphin_exit_code": 0
+}

@@ -920,21 +920,20 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 ogc_lwp::sys::now_ticks(),
                 ogc_lwp::sys::TICKS_PER_SECOND,
             );
-            if let Some(transfer) =
-                hbc_rs::wiiload::reborn_transfer_line(hbc_rs::wiiload::RebornTransferProgress {
+            scene.devfile_transfer_status(
+                hbc_rs::wiiload::RebornTransferProgress {
                     operation,
                     name: &name,
                     completed,
                     total,
                     style: hbc_rs::platform::wiiload::transfer_style(),
                     elapsed_ms,
-                    max_chars: 45,
                     receiving: language.text("Receiving"),
                     sending: language.text("Sending"),
-                })
-            {
-                scene.devfile_transfer_status(&transfer, startup.runtime().theme());
-            }
+                },
+                startup.runtime().theme(),
+                |run| hbc_rs::platform::renderer::measure_text(startup.theme_textures(), run),
+            );
         } else {
             devfile_transfer_identity = None;
         }

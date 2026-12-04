@@ -33,6 +33,18 @@ fn requested_font<'a>(
         })
 }
 
+/// Measure text with the font and scale used by the GX text renderer.
+pub fn measure_text(theme: &ThemeTextures, run: &crate::render::TextRun) -> f32 {
+    let face = requested_font(theme, run).map(core::cell::RefCell::borrow);
+    let width = match face {
+        Some(face) if face.horizontal_line_metrics(run.size).is_some() => {
+            face.measure_width(&run.value, run.size)
+        }
+        _ => run.value.chars().count() as f32 * 6.0,
+    };
+    width * run.scale
+}
+
 pub fn layout_memos(
     frame: &mut Frame,
     theme: &ThemeTextures,

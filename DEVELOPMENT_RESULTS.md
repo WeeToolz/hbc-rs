@@ -1,5 +1,14 @@
 # Development results
 
+## WiiLoad filename width — 2026-12-04
+
+The transfer footer now fits the filename with the active label font and
+reserves room for `100%`. All 535 host tests passed. Matched Reborn C and
+Rust Dolphin runs show scroll, bounce, and truncate at 4:3 and 16:9 with
+the same 24 px Droid label font. The percentage stays clear in the samples.
+The 4:3 footer crosses the logo in both builds. See the
+[transfer width evidence](docs/review/evidence/2026-12-04-transfer-width/README.md).
+
 ## Settings and video isolation from emulated SD — 2026-12-04
 
 The `startup-conf-first` diagnostic uses local settings and video markers.

@@ -83,9 +83,10 @@ or protocol with Reborn, test both behaviors.
    fixture at 4:3 and 16:9. Check memo wrapping and scroll, transfer text
    fitting, theme fallback, and the first frame after a theme upload. Fix
    measured differences in the shared renderer or text measurement code.
-   Rust reserves space for `100%` throughout the transfer. Reborn also
-   measures the selected label font and fits the moving filename by glyph
-   width. That fitting difference is confirmed in source. See `HBC-UI-01`,
+   Rust now measures the selected label font, reserves space for `100%`,
+   and fits the moving filename by glyph width. The
+   [transfer width comparison](evidence/2026-12-04-transfer-width/README.md)
+   records the Dolphin results and remaining limits. See `HBC-UI-01`,
    `HBC-DEVNET-STYLE-01`, and `HBC-WIILOAD-THEME-01`.
 
 ## Startup source comparison

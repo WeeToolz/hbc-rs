@@ -992,24 +992,49 @@ impl Frame {
         });
     }
 
-    /// Draw Reborn's active file transfer beside the connection indicators.
+    /// Fit and draw the active transfer using the label font.
     pub fn devfile_transfer_status(
         &mut self,
-        transfer: &crate::wiiload::RebornTransferLine,
+        progress: crate::wiiload::RebornTransferProgress<'_>,
         theme: Option<&ThemeMetadata>,
+        measure: impl Fn(&TextRun) -> f32,
     ) {
-        let color = theme
-            .and_then(|theme| theme.default_font.color)
-            .map(color_from_rgba)
-            .unwrap_or(Color::rgb(213, 224, 233));
-        self.set_text_style(theme_text_style(theme, "label", color));
+        let color = Color::rgb(213, 224, 233);
+        let style = theme_text_style(theme, "label", color);
         let right = f32::from(self.logical_width()) - 104.0;
-        let y = 420.0;
+        let mut run = TextRun {
+            x: right,
+            y: 420.0,
+            value: String::new(),
+            scale: 1.0,
+            color: style.color.unwrap_or(color),
+            file: style.file,
+            fallback_file: style.fallback_file,
+            size: style.size.unwrap_or(16).clamp(1, 128) as u16,
+            memo: None,
+            right_align: true,
+            center_align: false,
+        };
+        let Some(transfer) = crate::wiiload::reborn_transfer_line(progress, |text| {
+            run.value.clear();
+            run.value.push_str(text);
+            measure(&run) <= 360.0
+        }) else {
+            return;
+        };
+        run.value = transfer.message;
         if transfer.split_percent {
-            self.text(right - 360.0, y, &transfer.message, 1.0, color, 64);
-            self.text_right(right, y, &transfer.percent, color, 8);
-        } else {
-            self.text_right(right, y, &transfer.message, color, 96);
+            if !transfer.percent.is_empty() {
+                self.text_runs.push(TextRun {
+                    value: transfer.percent,
+                    ..run.clone()
+                });
+            }
+            run.x -= 360.0;
+            run.right_align = false;
+        }
+        if !run.value.is_empty() {
+            self.text_runs.push(run);
         }
     }
 
@@ -2540,22 +2565,42 @@ mod tests {
 
     #[test]
     fn devfile_transfer_status_uses_footer_line_and_separate_percent() {
-        let transfer = crate::wiiload::RebornTransferLine {
-            message: String::from("Receiving a-long-file-name.dol"),
-            percent: String::from("  42%"),
-            split_percent: true,
-        };
-        let mut frame = Frame {
-            logical_width: LOGICAL_WIDTH,
-            ..Frame::default()
-        };
-        frame.devfile_transfer_status(&transfer, None);
-        assert_eq!(frame.text_runs.len(), 2);
-        assert_eq!(frame.text_runs[0].value, transfer.message);
-        assert_eq!(frame.text_runs[0].x, 176.0);
-        assert_eq!(frame.text_runs[1].value, transfer.percent);
-        assert_eq!(frame.text_runs[1].x, 536.0);
-        assert!(frame.text_runs[1].right_align);
+        use crate::wiiload::{RebornTransferProgress, RebornTransferStyle};
+
+        for width in [LOGICAL_WIDTH, WIDE_LOGICAL_WIDTH] {
+            let mut frame = Frame {
+                logical_width: width,
+                ..Frame::default()
+            };
+            frame.devfile_transfer_status(
+                RebornTransferProgress {
+                    operation: b'p',
+                    name: "WWWWWWWWWWWWWWWWWWWWWWWWWWWi.dol",
+                    completed: 42,
+                    total: 100,
+                    style: RebornTransferStyle::Truncate,
+                    elapsed_ms: 0,
+                    receiving: "Receiving",
+                    sending: "Sending",
+                },
+                None,
+                |run| {
+                    run.value
+                        .chars()
+                        .map(|c| if c == 'W' { 16.0 } else { 8.0 })
+                        .sum()
+                },
+            );
+            assert_eq!(frame.text_runs.len(), 2);
+            let percent = frame.text_runs.iter().find(|run| run.right_align).unwrap();
+            let name = frame.text_runs.iter().find(|run| !run.right_align).unwrap();
+            assert_eq!(percent.value, "  42%");
+            assert_eq!(percent.x, f32::from(width) - 104.0);
+            assert_eq!(name.x, percent.x - 360.0);
+            assert!(name.value.ends_with("..."));
+            assert_eq!(name.size, percent.size);
+            assert_eq!(name.scale, percent.scale);
+        }
     }
 
     #[test]

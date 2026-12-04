@@ -153,98 +153,119 @@ pub struct RebornTransferProgress<'a> {
     pub total: u32,
     pub style: RebornTransferStyle,
     pub elapsed_ms: u32,
-    pub max_chars: usize,
     pub receiving: &'a str,
     pub sending: &'a str,
 }
 
-/// Format Reborn's transfer footer with a bounded name window.
-pub fn reborn_transfer_line(progress: RebornTransferProgress<'_>) -> Option<RebornTransferLine> {
+/// Fit the transfer footer using the same text widths as the renderer.
+pub fn reborn_transfer_line(
+    progress: RebornTransferProgress<'_>,
+    mut fits: impl FnMut(&str) -> bool,
+) -> Option<RebornTransferLine> {
     use alloc::format;
     use alloc::string::String;
 
-    let RebornTransferProgress {
-        operation,
-        name,
-        completed,
-        total,
-        style,
-        elapsed_ms,
-        max_chars,
-        receiving,
-        sending,
-    } = progress;
-    let verb = match operation {
-        b'p' | b'P' => receiving,
-        b'g' | b'G' => sending,
+    const HOLD_MS: u32 = 1000;
+    const STEP_MS: u32 = 133;
+
+    let verb = match progress.operation {
+        b'p' | b'P' => progress.receiving,
+        b'g' | b'G' => progress.sending,
         _ => return None,
     };
-    let name: String = name.chars().take(63).collect();
-    let percent = if total == 0 {
-        String::new()
+    let name: String = progress.name.chars().take(63).collect();
+    let (percent, reserve) = if progress.total == 0 {
+        (String::new(), "")
     } else {
-        format!(
-            "  {}%",
-            (u64::from(completed) * 100 / u64::from(total)).min(100)
-        )
+        let percent = (u64::from(progress.completed) * 100 / u64::from(progress.total)).min(100);
+        (format!("  {percent}%"), "  100%")
     };
-    let chars: Vec<char> = name.chars().collect();
-    let room = max_chars
-        .saturating_sub(verb.chars().count() + 1 + "  100%".len())
-        .max(1);
-    if chars.len() <= room {
+    let mut line = format!("{verb} {name}{reserve}");
+    if fits(&line) {
+        line.truncate(line.len() - reserve.len());
+        line.push_str(&percent);
         return Some(RebornTransferLine {
-            message: format!("{verb} {name}{percent}"),
+            message: line,
             percent: String::new(),
             split_percent: false,
         });
     }
-    let window = match style {
-        RebornTransferStyle::Truncate => {
-            let visible = room.saturating_sub(3);
-            let mut text: String = chars.iter().take(visible).collect();
-            text.push_str("...");
-            text
-        }
+
+    let mut measure_window = |window: &str, ellipsis: &str| {
+        line.clear();
+        line.push_str(verb);
+        line.push(' ');
+        line.push_str(window);
+        line.push_str(ellipsis);
+        let end = line.len();
+        line.push_str(reserve);
+        let accepted = fits(&line);
+        line.truncate(end);
+        accepted
+    };
+    let boundaries: Vec<usize> = name
+        .char_indices()
+        .map(|(index, _)| index)
+        .chain(core::iter::once(name.len()))
+        .collect();
+    let count = boundaries.len() - 1;
+    let room = (0..count)
+        .rev()
+        .find(|&size| measure_window(&name[..boundaries[size]], ""))
+        .unwrap_or(0);
+    let ring;
+    let (window, ellipsis) = match progress.style {
+        RebornTransferStyle::Truncate => (&name[..boundaries[room]], "..."),
         RebornTransferStyle::Scroll => {
-            let offset = if elapsed_ms < 1000 {
-                0
-            } else {
-                ((elapsed_ms - 1000) / 133) as usize % (chars.len() + 3)
-            };
-            (0..room)
-                .map(|index| {
-                    let index = (offset + index) % (chars.len() + 3);
-                    if index < chars.len() {
-                        chars[index]
-                    } else {
-                        ' '
-                    }
-                })
-                .collect()
+            // The repeated name provides the window on either side of the gap.
+            ring = format!("{name}   {name}");
+            let offset =
+                (progress.elapsed_ms.saturating_sub(HOLD_MS) / STEP_MS) as usize % (count + 3);
+            let start = ring
+                .char_indices()
+                .nth(offset)
+                .map_or(0, |(index, _)| index);
+            let window = &ring[start..];
+            let end = window
+                .char_indices()
+                .nth(room)
+                .map_or(window.len(), |(index, _)| index);
+            (&window[..end], "")
         }
         RebornTransferStyle::Bounce | RebornTransferStyle::None => {
-            let span = chars.len().saturating_sub(room);
-            let period = 2 * (1000 + span as u32 * 133);
-            let phase = if period == 0 { 0 } else { elapsed_ms % period };
-            let offset = if phase < 1000 {
-                0
-            } else if phase < 1000 + span as u32 * 133 {
-                ((phase - 1000) / 133) as usize
-            } else if phase < 2000 + span as u32 * 133 {
-                span
+            let span = boundaries
+                .iter()
+                .position(|&start| measure_window(&name[start..], ""))
+                .unwrap_or(count);
+            let travel = span as u32 * STEP_MS;
+            let phase = progress.elapsed_ms % (2 * (HOLD_MS + travel));
+            let offset = if phase < HOLD_MS + travel {
+                (phase.saturating_sub(HOLD_MS) / STEP_MS) as usize
             } else {
-                span.saturating_sub(((phase - 2000 - span as u32 * 133) / 133) as usize)
+                span - (phase.saturating_sub(2 * HOLD_MS + travel) / STEP_MS) as usize
             };
-            chars.iter().skip(offset).take(room).collect()
+            let end = if offset == span {
+                count
+            } else {
+                (offset + room).min(count)
+            };
+            (&name[boundaries[offset]..boundaries[end]], "")
         }
     };
+    let matched = core::iter::once(window.len())
+        .chain(window.char_indices().rev().map(|(index, _)| index))
+        .any(|end| measure_window(&window[..end], ellipsis))
+        || measure_window("", "");
+    if !matched {
+        line.clear();
+    }
     Some(RebornTransferLine {
-        message: format!("{verb} {window}"),
+        message: line,
+        split_percent: true,
         percent,
-        split_percent: total != 0,
     })
 }
+
 /// miniz's compressor embeds a 64 KiB code buffer in its local state. Keep
 /// enough room for it, nested calls, and interrupt frames on the worker stack.
 pub const WIILOAD_WORKER_STACK_BYTES: usize = 96 * 1024;
@@ -811,48 +832,54 @@ mod tests {
 
     #[test]
     fn reborn_transfer_line_shows_direction_name_and_bounded_percentage() {
-        let line = reborn_transfer_line(RebornTransferProgress {
-            operation: b'p',
-            name: "boot.dol",
-            completed: 42,
-            total: 100,
-            style: RebornTransferStyle::Scroll,
-            elapsed_ms: 0,
-            max_chars: 44,
-            receiving: "Receiving",
-            sending: "Sending",
-        })
+        let line = reborn_transfer_line(
+            RebornTransferProgress {
+                operation: b'p',
+                name: "boot.dol",
+                completed: 42,
+                total: 100,
+                style: RebornTransferStyle::Scroll,
+                elapsed_ms: 0,
+                receiving: "Receiving",
+                sending: "Sending",
+            },
+            |text| text.chars().count() <= 44,
+        )
         .unwrap();
         assert_eq!(line.message, "Receiving boot.dol  42%");
         assert!(!line.split_percent);
         assert_eq!(
-            reborn_transfer_line(RebornTransferProgress {
-                operation: b'G',
-                name: "save.bin",
-                completed: 0,
-                total: 0,
-                style: RebornTransferStyle::None,
-                elapsed_ms: 0,
-                max_chars: 44,
-                receiving: "Receiving",
-                sending: "Sending",
-            },)
+            reborn_transfer_line(
+                RebornTransferProgress {
+                    operation: b'G',
+                    name: "save.bin",
+                    completed: 0,
+                    total: 0,
+                    style: RebornTransferStyle::None,
+                    elapsed_ms: 0,
+                    receiving: "Receiving",
+                    sending: "Sending",
+                },
+                |text| text.chars().count() <= 44
+            )
             .unwrap()
             .message,
             "Sending save.bin"
         );
         assert!(
-            reborn_transfer_line(RebornTransferProgress {
-                operation: b'?',
-                name: "x",
-                completed: 0,
-                total: 0,
-                style: RebornTransferStyle::Scroll,
-                elapsed_ms: 0,
-                max_chars: 44,
-                receiving: "Receiving",
-                sending: "Sending",
-            })
+            reborn_transfer_line(
+                RebornTransferProgress {
+                    operation: b'?',
+                    name: "x",
+                    completed: 0,
+                    total: 0,
+                    style: RebornTransferStyle::Scroll,
+                    elapsed_ms: 0,
+                    receiving: "Receiving",
+                    sending: "Sending",
+                },
+                |text| text.chars().count() <= 44
+            )
             .is_none()
         );
     }
@@ -860,17 +887,19 @@ mod tests {
     #[test]
     fn reborn_transfer_line_applies_scroll_bounce_and_truncate_styles() {
         let line = |style, elapsed| {
-            reborn_transfer_line(RebornTransferProgress {
-                operation: b'g',
-                name: "0123456789ABCDEFGHIJ",
-                completed: 50,
-                total: 100,
-                style,
-                elapsed_ms: elapsed,
-                max_chars: 21,
-                receiving: "Receiving",
-                sending: "Sending",
-            })
+            reborn_transfer_line(
+                RebornTransferProgress {
+                    operation: b'g',
+                    name: "0123456789ABCDEFGHIJ",
+                    completed: 50,
+                    total: 100,
+                    style,
+                    elapsed_ms: elapsed,
+                    receiving: "Receiving",
+                    sending: "Sending",
+                },
+                |text| text.chars().count() <= 21,
+            )
             .unwrap()
         };
         let scroll_start = line(RebornTransferStyle::Scroll, 0);
@@ -888,17 +917,19 @@ mod tests {
     #[test]
     fn transfer_name_window_reserves_space_for_full_percentage() {
         let line = |completed| {
-            reborn_transfer_line(RebornTransferProgress {
-                operation: b'p',
-                name: "abcdefgh",
-                completed,
-                total: 100,
-                style: RebornTransferStyle::Truncate,
-                elapsed_ms: 0,
-                max_chars: 22,
-                receiving: "Receiving",
-                sending: "Sending",
-            })
+            reborn_transfer_line(
+                RebornTransferProgress {
+                    operation: b'p',
+                    name: "abcdefgh",
+                    completed,
+                    total: 100,
+                    style: RebornTransferStyle::Truncate,
+                    elapsed_ms: 0,
+                    receiving: "Receiving",
+                    sending: "Sending",
+                },
+                |text| text.chars().count() <= 22,
+            )
             .unwrap()
         };
 
@@ -908,6 +939,55 @@ mod tests {
         assert_eq!(initial.message, finished.message);
         assert_eq!(initial.percent, "  0%");
         assert_eq!(finished.percent, "  100%");
+    }
+
+    #[test]
+    fn transfer_windows_fit_proportional_font_throughout_motion() {
+        let face = crate::font::ThemeFontFace::parse(
+            "droid.ttf".into(),
+            include_bytes!("../assets/droid.ttf").to_vec(),
+        )
+        .unwrap();
+        let name = "íiii-iiiiiiiiiiiiii-WWWWWWWWWWWWWWWWWWWW-iiiiiii-ZZZZ.dol";
+        let measure = |text: &str| face.measure_width(text, 24);
+        let line = |style, elapsed_ms| {
+            reborn_transfer_line(
+                RebornTransferProgress {
+                    operation: b'p',
+                    name,
+                    completed: 100,
+                    total: 100,
+                    style,
+                    elapsed_ms,
+                    receiving: "Receiving",
+                    sending: "Sending",
+                },
+                |text| measure(text) <= 360.0,
+            )
+            .unwrap()
+        };
+        for style in [
+            RebornTransferStyle::Scroll,
+            RebornTransferStyle::Bounce,
+            RebornTransferStyle::Truncate,
+        ] {
+            for elapsed in (0..18_000).step_by(133) {
+                let line = line(style, elapsed);
+                assert!(line.split_percent);
+                assert!(line.message.starts_with("Receiving "));
+                assert!(measure(&alloc::format!("{}{}", line.message, line.percent)) <= 360.0);
+            }
+        }
+        assert!(
+            line(RebornTransferStyle::Truncate, 0)
+                .message
+                .ends_with("...")
+        );
+        assert!((1000..9500).step_by(133).any(|time| {
+            line(RebornTransferStyle::Bounce, time)
+                .message
+                .ends_with("ZZZZ.dol")
+        }));
     }
 
     #[test]

@@ -25,7 +25,10 @@ from test_hbc_ui_dolphin import (
     RemotePipe, configure_profile, make_sd_fixture, parse_events, set_initial_sort, wait_for_events,
 )
 
-from test_remote_input_dolphin import send_reborn_keys
+from test_remote_input_dolphin import (
+    devfile_packet, devfile_request, exchange, read_exact, reborn_status,
+    send_reborn_keys, send_wiiload, wait_upload_result,
+)
 
 
 def sha256_file(path):
@@ -34,6 +37,44 @@ def sha256_file(path):
         for chunk in iter(lambda: source.read(1024 * 1024), b''):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def capture_transfer_styles(host, theme, capture):
+    capture('browser-before-transfer')
+    if theme is not None:
+        initial = reborn_status(host).get('upload') or {}
+        send_wiiload(host, theme.read_bytes())
+        wait_upload_result(host, initial.get('seq', 0) + 1, 'theme')
+        capture('themed-browser')
+    name = 'iii-iiiiiiiiiii-WWWWWWWWWWWWWWW-ii-ZZZZ.dol'
+    path = f'sd:/{name}'
+    chunk = bytes(32 * 1024)
+    for style in ('scroll', 'bounce', 'truncate'):
+        style_packet = b'HBCT' + style.encode('ascii').ljust(12, b'\0')
+        if exchange(host, style_packet) != bytes(8):
+            raise RuntimeError(f'could not select {style}')
+        if reborn_status(host).get('transfer_style') != style:
+            raise RuntimeError(f'wrong transfer style after selecting {style}')
+        with socket.create_connection((host, 4299), timeout=8) as connection:
+            connection.sendall(devfile_packet(b'P', path, 4 * len(chunk)) + chunk)
+            time.sleep(.3)
+            capture(f'{style}-early')
+            connection.sendall(chunk)
+            time.sleep(1)
+            capture(f'{style}-moving')
+            connection.sendall(chunk)
+            time.sleep(1.4)
+            capture(f'{style}-late')
+            connection.sendall(chunk)
+            if read_exact(connection, 8) != bytes(8):
+                raise RuntimeError(f'{style} upload failed')
+        if devfile_request(host, b'D', path)[0] != 0:
+            raise RuntimeError(f'could not remove {style} transfer fixture')
+    return {
+        'filename': name,
+        'theme_sha256': sha256_file(theme) if theme else None,
+        'bytes_per_transfer': 4 * len(chunk),
+    }
 
 
 def main():
@@ -74,6 +115,8 @@ def main():
                         help='Disable Dolphin dual core for timing-sensitive captures')
     parser.add_argument('--home-framebuffer-host',
                         help='Capture HOME through the local Dolphin guest HBCP service')
+    parser.add_argument('--transfer-host', help='Local address for the Dolphin HBCF transfer captures')
+    parser.add_argument('--transfer-theme', type=Path, help='Theme ZIP for the transfer captures')
     parser.add_argument('--verify-app-entry', action='store_true',
                         help='Check that execution reaches the selected DOL entry with its loaded bytes')
     parser.add_argument('--startup-runtime-entry', type=lambda value: int(value, 0),
@@ -103,6 +146,17 @@ def main():
         parser.error('--speaker-test requires --home-overlay without another probe mode')
     if args.home_pointer and (not args.home_overlay or args.controller_dashboard or args.speaker_test):
         parser.error('--home-pointer requires the standalone HOME check')
+    if args.transfer_theme and not args.transfer_host:
+        parser.error('--transfer-theme requires --transfer-host')
+    if args.transfer_host:
+        if args.app_dir or args.home_overlay or args.controller_dashboard:
+            parser.error('the transfer check requires standalone HBC')
+        addresses = subprocess.check_output(['/sbin/ifconfig'], text=True)
+        if f'inet {args.transfer_host} ' not in addresses:
+            parser.error('--transfer-host must be an address assigned to this Mac')
+        with socket.socket() as port_check:
+            port_check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            port_check.bind((args.transfer_host, 4299))
     if args.speaker_hbck_host:
         if not args.speaker_test:
             parser.error('--speaker-hbck-host requires --speaker-test')
@@ -178,6 +232,8 @@ def main():
         profile = Path(temporary)
         try:
             copy_private_tree(Path.home() / 'Library/Application Support/Dolphin/Wii', profile / 'Wii')
+            if args.transfer_host:
+                (profile / 'Wii/title/00010001/48424345/data').mkdir(parents=True, exist_ok=True)
             config = profile / 'Config'
             config.mkdir()
             write_dolphin_config(config,
@@ -307,6 +363,11 @@ def main():
                     return path
 
                 time.sleep(10)
+                if args.transfer_host:
+                    result['transfer'] = capture_transfer_styles(
+                        args.transfer_host, args.transfer_theme, capture)
+                    result['capture_complete'] = True
+                    return
                 if app_dir is not None:
                     # Hide the pointer, then choose the sole entry with the
                     # D-pad. C Reborn focuses Load when details open.
