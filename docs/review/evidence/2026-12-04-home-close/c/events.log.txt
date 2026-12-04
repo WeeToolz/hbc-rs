@@ -1,0 +1,5 @@
+23:42:851 Core/Core.cpp:237 I[BOOT]: Starting core = Wii mode
+23:42:851 Core/Core.cpp:238 I[BOOT]: CPU Thread separate = No
+23:44:221 Core/Boot/Boot.cpp:546 N[BOOT]: Booting from executable: /Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol
+23:44:222 Core/Boot/Boot_BS2Emu.cpp:435 I[BOOT]: Using serial number: 372730284
+23:44:223 Core/Boot/Boot_BS2Emu.cpp:463 I[BOOT]: Setup Wii Memory...

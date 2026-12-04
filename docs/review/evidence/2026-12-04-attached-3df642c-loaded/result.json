@@ -1,0 +1,55 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": false,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-attached-3df642c-loaded/dolphin-20261203-202140-10831598773875.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-04-attached-3df642c-loaded/dolphin-20261203-202142-10834189643041.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/WeeToolz/tmp/attached-3df642c/app",
+      "path": "sd:/apps/app/boot.dol",
+      "bytes": 2704512,
+      "sha256": "3b1bb6a1a6f075d6b1c03494c289ee253c571fe71bf1069e77f9fccf8ec19bae"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-kp9xwa1n/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-kp9xwa1n",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=True",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc0000000017000000000000000000000000",
+  "error": "Dolphin exited before app-after-load: 0",
+  "failure_inspection_error": "Emulator debugger closed",
+  "dolphin_exit_code": 0
+}

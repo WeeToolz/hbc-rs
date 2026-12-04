@@ -571,3 +571,23 @@ Dolphin 2609a verified the dashboard in 4:3 and widescreen. The Wii Remote
 joined Player 1 while the native GameCube pad kept Player 3. Down submitted
 discovery and Home restored the browser. See the
 [run record and captures](docs/review/evidence/2026-12-02-controller-dashboard-refresh/README.md).
+
+## HOME close sequence (2026-12-04 UTC)
+
+Rust keeps the HOME scene while the drawer and strip slide out, then
+restores the browser. The close code reuses the entry easing. Back closes
+only the drawer. Focus glow now rounds and fades at its corners. The
+existing capture runner waits for actual close events before reopening HOME.
+
+Dolphin 2609a verified two ordered close cycles at 16:9 after Reborn C
+loaded the normal Rust DOL. The Controllers regression restored an identical
+HOME capture. All 513 host tests, host and Wii Clippy, and the Wii release
+build passed. The ledger check passed for 413 entries. The full format
+check reports existing differences in two unchanged files; changed Rust
+files pass. HBCP animation samples can mix frames during transfer.
+
+The attached development-wrapper DOL reached its entry when loaded through
+C, but exited before a verified browser frame. The wrapper requires report
+and recovery arguments. Its actual error value was not captured. No
+physical Wii or SD test was done. See the
+[commands, captures, build identity, and failed attempts](docs/review/evidence/2026-12-04-home-close/README.md).

@@ -22,7 +22,7 @@ from dolphin_test_support import (
 from dolphin_capture_config import configure_capture_profile
 from test_channel_wad_dolphin import capture_screenshot
 from test_hbc_ui_dolphin import (
-    RemotePipe, configure_profile, make_sd_fixture, set_initial_sort, wait_for_events,
+    RemotePipe, configure_profile, make_sd_fixture, parse_events, set_initial_sort, wait_for_events,
 )
 
 from test_remote_input_dolphin import send_reborn_keys
@@ -59,6 +59,8 @@ def main():
                         help='Capture HOME and, with --controller-dashboard, check nested sync hotkeys')
     parser.add_argument('--home-pointer', action='store_true',
                         help='Capture live Wii Remote pointer focus in the HOME strip')
+    parser.add_argument('--home-close', action='store_true',
+                        help='Sample drawer and strip exit from the open HBC panel')
     parser.add_argument('--speaker-test', action='store_true',
                         help='Verify HBC Rust speaker Test submissions with a private SD WAV')
     parser.add_argument('--speaker-hbck-host',
@@ -88,6 +90,10 @@ def main():
     parser.add_argument('--xfb-pointer-address', type=lambda value: int(value, 0),
                         help='Matching ELF address of a 640x480 MEM1 framebuffer pointer; inspect on capture failure')
     args = parser.parse_args()
+    if args.home_close and (not args.home_overlay or not args.home_framebuffer_host):
+        parser.error('--home-close requires --home-overlay and --home-framebuffer-host')
+    if args.home_close and args.controller_dashboard:
+        parser.error('--home-close cannot be combined with --controller-dashboard')
     if args.speaker_test and (not args.home_overlay or args.controller_dashboard or args.app_dir):
         parser.error('--speaker-test requires --home-overlay without another probe mode')
     if args.home_pointer and (not args.home_overlay or args.controller_dashboard or args.speaker_test):
@@ -107,14 +113,17 @@ def main():
     temp_root = args.temp_root.resolve()
     temp_root.mkdir(parents=True, exist_ok=True)
     app_dir = args.app_dir.resolve(strict=True) if args.app_dir else None
-    if args.controller_dashboard and app_dir is not None:
-        parser.error('--controller-dashboard cannot be combined with --app-dir')
+    if args.controller_dashboard and app_dir is not None and not args.home_overlay:
+        parser.error('--controller-dashboard with --app-dir requires --home-overlay')
     if args.home_framebuffer_host:
-        if not args.home_overlay or args.controller_dashboard or args.speaker_test:
-            parser.error('--home-framebuffer-host requires the standalone HOME check')
+        if not args.home_overlay or args.speaker_test:
+            parser.error('--home-framebuffer-host requires a HOME check without --speaker-test')
         addresses = subprocess.check_output(['/sbin/ifconfig'], text=True)
         if f'inet {args.home_framebuffer_host} ' not in addresses:
             parser.error('--home-framebuffer-host must be an address assigned to this Mac')
+        with socket.socket() as port_check:
+            port_check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            port_check.bind((args.home_framebuffer_host, 4299))
     sd_image = args.sd_image
     if sd_image is not None:
         sd_image = sd_image.resolve(strict=True)
@@ -207,7 +216,7 @@ def main():
                         'Buttons/+ = `Pipe/0/hbc-ui-remote:Button L`\n'
                         'Buttons/- = `Pipe/0/hbc-ui-remote:Button R`\n'
                         'Buttons/Home = `Pipe/0/hbc-ui-remote:Button START`\n')
-            if app_dir is not None or args.speaker_test or args.home_pointer:
+            if app_dir is not None or args.speaker_test or args.home_pointer or args.home_close:
                 with (config / 'WiimoteNew.ini').open('a') as mapping:
                     mapping.write('IR/Hide = `Pipe/0/hbc-ui-remote:Button Z`\n')
             (config / 'Hotkeys.ini').write_text(
@@ -293,6 +302,81 @@ def main():
                     return path
 
                 time.sleep(10)
+                if app_dir is not None:
+                    # Hide the pointer, then choose the sole entry with the
+                    # D-pad. C Reborn focuses Load when details open.
+                    remote.send('PRESS Z')
+                    capture('app-browser')
+                    remote.button('D_DOWN')
+                    remote.button('A')
+                    time.sleep(1)
+                    capture('app-details')
+                    if args.load_focus_left:
+                        remote.button('D_LEFT')
+                        capture('app-load-selected')
+                    remote.button('A')
+                    if args.verify_app_entry:
+                        result['child_entry_stop'] = debug.stopped_at(entry, 180)
+                        loaded = debug.memory(entry, 32)
+                        expected = payload[entry_offset:entry_offset + 32]
+                        if loaded[:8] != expected[:8] or loaded[20:] != expected[20:]:
+                            raise RuntimeError('Loaded child entry does not match the selected DOL')
+                        result['child_entry_verified'] = True
+                        result['loaded_entry_bytes'] = loaded.hex()
+                        (args.output / 'child-entry.bin').write_bytes(loaded)
+                        print('Selected DOL entry reached and bytes verified', flush=True)
+                        debug.breakpoint(entry, False)
+                        if args.startup_runtime_entry is not None:
+                            runtime_entry = args.startup_runtime_entry
+                            debug.breakpoint(runtime_entry)
+                            debug.send('c')
+                            debug.stopped_at(runtime_entry)
+                            stack = int(debug.command('p01'), 16)
+                            if stack != 0x817ffff0 or debug.memory(stack, 4) != bytes(4):
+                                raise RuntimeError(f'Invalid Rust startup caller frame at {stack:#010x}')
+                            result['startup_stack'] = {'runtime_entry': hex(runtime_entry),
+                                                       'address': hex(stack), 'back_chain': 0}
+                            debug.breakpoint(runtime_entry, False)
+                        if args.invalid_startup_argv:
+                            if loaded[4:12] != b'_arg_arg' or int.from_bytes(loaded[16:20], 'big') < 2:
+                                raise RuntimeError('Invalid argument trial requires a populated loader descriptor')
+                            invalid_source = 0x817fffff
+                            debug.write(entry + 12, invalid_source.to_bytes(4, 'big'))
+                            result['invalid_startup_argv'] = hex(invalid_source)
+                        if args.startup_main_entry is not None:
+                            main_entry = args.startup_main_entry
+                            debug.breakpoint(main_entry)
+                            debug.send('c')
+                            debug.stopped_at(main_entry, 30)
+                            debug.breakpoint(main_entry, False)
+                            descriptor = debug.memory(entry + 8, 24)
+                            argc = int(debug.command('p03'), 16)
+                            argv = int(debug.command('p04'), 16)
+                            result['startup_main'] = {'entry': hex(main_entry), 'argc': argc,
+                                                      'argv': hex(argv), 'descriptor': descriptor.hex()}
+                            if args.invalid_startup_argv and (argc or argv or descriptor != bytes(24)):
+                                raise RuntimeError('Rust main received a rejected loader descriptor')
+                        if args.system_init_entry is not None:
+                            init_entry = args.system_init_entry
+                            debug.breakpoint(init_entry)
+                            debug.send('c')
+                            debug.stopped_at(init_entry, 30)
+                            debug.breakpoint(init_entry, False)
+                            return_address = int(debug.command('p43'), 16)
+                            result['system_init'] = {'entry': hex(init_entry),
+                                                     'return_address': hex(return_address),
+                                                     'returned': False}
+                            debug.breakpoint(return_address)
+                            debug.send('c')
+                            debug.stopped_at(return_address, 30)
+                            debug.breakpoint(return_address, False)
+                            result['system_init']['returned'] = True
+                        debug.send('c')
+                    time.sleep(args.post_launch_seconds)
+                    if not args.home_overlay:
+                        capture('app-after-load')
+                        result['capture_complete'] = True
+                        return
                 if args.speaker_test:
                     log = profile / 'Logs/dolphin.log'
                     capture('browser-before-home')
@@ -367,7 +451,23 @@ def main():
                 if args.home_overlay and not args.controller_dashboard:
                     remote.send('PRESS Z')
                     capture('browser-before-home')
-                    if args.home_pointer and args.home_framebuffer_host:
+                    child_home = args.home_close and app_dir is not None
+                    log = profile / 'Logs/dolphin.log'
+                    home_event_count = len(parse_events(log.read_text(errors='replace')))
+
+                    def wait_home(opened):
+                        nonlocal home_event_count
+                        _, events = wait_for_events(
+                            log, lambda event: event['name'] == 'home_overlay'
+                            and event.get('open') == str(opened),
+                            15, f'HOME open={opened}', after_count=home_event_count,
+                        )
+                        home_event_count = len(events)
+
+                    if child_home:
+                        send_reborn_keys(args.home_framebuffer_host, b'h')
+                        wait_home(1)
+                    elif args.home_pointer and args.home_framebuffer_host:
                         remote.send('PRESS START', delay=0.075)
                         capture('home-entry-sample')
                         remote.send('RELEASE START')
@@ -375,17 +475,63 @@ def main():
                         remote.button('START')
                     time.sleep(1)
                     capture('home-open')
-                    for button, stage in [('D_LEFT', 'home-left'), ('A', 'home-submenu'),
-                                          ('B', 'home-submenu-back')]:
-                        remote.button(button)
-                        time.sleep(1)
-                        capture(stage)
+                    if not args.home_close:
+                        for button, stage in [('D_LEFT', 'home-left'), ('A', 'home-submenu'),
+                                              ('B', 'home-submenu-back')]:
+                            remote.button(button)
+                            time.sleep(1)
+                            capture(stage)
                     if args.home_pointer:
                         remote.send('RELEASE Z')
                         for x, stage in [(0.66, 'home-pointer-right'), (0.31, 'home-pointer-left')]:
                             remote.axes(x, 0.94)
                             capture(stage)
-                    remote.button('START')
+                    if args.home_close:
+                        if args.home_pointer:
+                            remote.send('PRESS Z')
+                        for delay, stage in ((0.045, 'home-drawer-exit'), (0.135, 'home-strip-exit')):
+                            if child_home:
+                                send_reborn_keys(args.home_framebuffer_host, b'la')
+                                time.sleep(.7)
+                            else:
+                                remote.button('D_LEFT')
+                                remote.button('A')
+                            capture('home-panel-before-' + stage)
+                            if child_home:
+                                send_reborn_keys(args.home_framebuffer_host, b'h')
+                                time.sleep(delay)
+                            else:
+                                remote.send('PRESS START', delay=delay)
+                            capture(stage)
+                            if not child_home:
+                                remote.send('RELEASE START')
+                            else:
+                                wait_home(0)
+                            time.sleep(.5)
+                            if stage == 'home-drawer-exit':
+                                if child_home:
+                                    send_reborn_keys(args.home_framebuffer_host, b'h')
+                                    wait_home(1)
+                                else:
+                                    remote.button('START')
+                                time.sleep(.5)
+                        log = profile / 'Logs/dolphin.log'
+                        if log.exists():
+                            result['home_close_events'] = [
+                                line.split('HBC_UI_EVENT v=1 ', 1)[1]
+                                for line in log.read_text(errors='replace').splitlines()
+                                if 'HBC_UI_EVENT v=1 name=home_close ' in line
+                                or 'HBC_UI_EVENT v=1 name=home_overlay ' in line
+                            ]
+                        if app_dir is not None:
+                            sequence = ['name=home_overlay open=1',
+                                        'name=home_close phase=Drawer',
+                                        'name=home_close phase=Strip',
+                                        'name=home_overlay open=0']
+                            if result.get('home_close_events') != sequence * 2:
+                                raise RuntimeError('HOME did not close the drawer and strip in order')
+                    else:
+                        remote.button('START')
                     time.sleep(1)
                     capture('browser-after-home')
                     result['capture_complete'] = True
@@ -417,6 +563,7 @@ def main():
                         remote.button('START')
                         _, events = home(1)
                         after_count = len(events)
+                        time.sleep(.5)
                         home_before_dashboard = capture('home-open')
                     remote.send('PRESS L')
                     remote.send('PRESS R')
@@ -463,80 +610,6 @@ def main():
                     result['controller_dashboard'] = [opened, joined, closed]
                     result['controller_discovery'] = discovery
                     result['input_verification'] = 'verified'
-                    result['capture_complete'] = True
-                    return
-                if app_dir is not None:
-                    # Hide the pointer, then choose the sole entry with the
-                    # D-pad. C Reborn focuses Load when details open.
-                    remote.send('PRESS Z')
-                    capture('app-browser')
-                    remote.button('D_DOWN')
-                    remote.button('A')
-                    time.sleep(1)
-                    capture('app-details')
-                    if args.load_focus_left:
-                        remote.button('D_LEFT')
-                        capture('app-load-selected')
-                    remote.button('A')
-                    if args.verify_app_entry:
-                        result['child_entry_stop'] = debug.stopped_at(entry, 180)
-                        loaded = debug.memory(entry, 32)
-                        expected = payload[entry_offset:entry_offset + 32]
-                        if loaded[:8] != expected[:8] or loaded[20:] != expected[20:]:
-                            raise RuntimeError('Loaded child entry does not match the selected DOL')
-                        result['child_entry_verified'] = True
-                        result['loaded_entry_bytes'] = loaded.hex()
-                        (args.output / 'child-entry.bin').write_bytes(loaded)
-                        print('Selected DOL entry reached and bytes verified', flush=True)
-                        debug.breakpoint(entry, False)
-                        if args.startup_runtime_entry is not None:
-                            runtime_entry = args.startup_runtime_entry
-                            debug.breakpoint(runtime_entry)
-                            debug.send('c')
-                            debug.stopped_at(runtime_entry)
-                            stack = int(debug.command('p01'), 16)
-                            if stack != 0x817ffff0 or debug.memory(stack, 4) != bytes(4):
-                                raise RuntimeError(f'Invalid Rust startup caller frame at {stack:#010x}')
-                            result['startup_stack'] = {'runtime_entry': hex(runtime_entry),
-                                                       'address': hex(stack), 'back_chain': 0}
-                            debug.breakpoint(runtime_entry, False)
-                        if args.invalid_startup_argv:
-                            if loaded[4:12] != b'_arg_arg' or int.from_bytes(loaded[16:20], 'big') < 2:
-                                raise RuntimeError('Invalid argument trial requires a populated loader descriptor')
-                            invalid_source = 0x817fffff
-                            debug.write(entry + 12, invalid_source.to_bytes(4, 'big'))
-                            result['invalid_startup_argv'] = hex(invalid_source)
-                        if args.startup_main_entry is not None:
-                            main_entry = args.startup_main_entry
-                            debug.breakpoint(main_entry)
-                            debug.send('c')
-                            debug.stopped_at(main_entry, 30)
-                            debug.breakpoint(main_entry, False)
-                            descriptor = debug.memory(entry + 8, 24)
-                            argc = int(debug.command('p03'), 16)
-                            argv = int(debug.command('p04'), 16)
-                            result['startup_main'] = {'entry': hex(main_entry), 'argc': argc,
-                                                      'argv': hex(argv), 'descriptor': descriptor.hex()}
-                            if args.invalid_startup_argv and (argc or argv or descriptor != bytes(24)):
-                                raise RuntimeError('Rust main received a rejected loader descriptor')
-                        if args.system_init_entry is not None:
-                            init_entry = args.system_init_entry
-                            debug.breakpoint(init_entry)
-                            debug.send('c')
-                            debug.stopped_at(init_entry, 30)
-                            debug.breakpoint(init_entry, False)
-                            return_address = int(debug.command('p43'), 16)
-                            result['system_init'] = {'entry': hex(init_entry),
-                                                     'return_address': hex(return_address),
-                                                     'returned': False}
-                            debug.breakpoint(return_address)
-                            debug.send('c')
-                            debug.stopped_at(return_address, 30)
-                            debug.breakpoint(return_address, False)
-                            result['system_init']['returned'] = True
-                        debug.send('c')
-                    time.sleep(args.post_launch_seconds)
-                    capture('app-after-load')
                     result['capture_complete'] = True
                     return
                 remote.axes(0.5, 0.5)

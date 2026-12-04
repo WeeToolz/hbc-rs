@@ -36,9 +36,13 @@ or protocol with Reborn, test both behaviors.
    The [16:9 comparison](evidence/2026-12-03-home-widescreen/README.md)
    records the framebuffer layout, pointer focus, and the strip's entry.
    Rust now uses Reborn's pointer movement threshold, entry easing, and
-   640-pixel HOME grid at either aspect. Remaining checks include the
-   drawer exit sequence, the rounded corners of the focus glow, and
-   physical Wii input. See the
+   640-pixel HOME grid at either aspect. The
+   [HOME close comparison](evidence/2026-12-04-home-close/README.md)
+   verifies drawer exit, strip exit, then browser restore in two Rust
+   cycles at 16:9. The focus glow now has rounded falloff. Controllers
+   returned to an identical HOME capture. HBCP reads the live framebuffer,
+   so moving samples do not prove exact frame timing. Physical Wii input
+   remains open. See the
    [earlier 4:3 captures](evidence/2026-12-03-home-strip-layout/README.md).
 2. **Verify Wii Remote speaker output on hardware when available.**
    The Test page routes local input and HBCK keys to the selected Wii

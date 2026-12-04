@@ -1,0 +1,137 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": false,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-home-close/rust/app-browser.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-04-home-close/rust/app-details.png"
+    },
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-04-home-close/rust/browser-before-home.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-04-home-close/rust/home-open.png"
+    },
+    {
+      "name": "home-panel-before-home-drawer-exit",
+      "screenshot": "docs/review/evidence/2026-12-04-home-close/rust/home-panel-before-home-drawer-exit.png"
+    },
+    {
+      "name": "home-drawer-exit",
+      "screenshot": "docs/review/evidence/2026-12-04-home-close/rust/home-drawer-exit.png"
+    },
+    {
+      "name": "home-panel-before-home-strip-exit",
+      "screenshot": "docs/review/evidence/2026-12-04-home-close/rust/home-panel-before-home-strip-exit.png"
+    },
+    {
+      "name": "home-strip-exit",
+      "screenshot": "docs/review/evidence/2026-12-04-home-close/rust/home-strip-exit.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/WeeToolz/tmp/home-close-app",
+      "path": "sd:/apps/home-close-app/boot.dol",
+      "bytes": 2682880,
+      "sha256": "d9d779dc701f2cf7565a6d086f0b943967044502297c42a1cdbf3fb035bb8df7"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-5fxkgzj4/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-5fxkgzj4",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=True",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc0000000022000000000000000000000000",
+  "home_close_events": [
+    "name=home_overlay open=1",
+    "name=home_close phase=Drawer",
+    "name=home_close phase=Strip",
+    "name=home_overlay open=0"
+  ],
+  "error": "HOME did not close the drawer and strip in order",
+  "failure_stop": "T0540:80162c18;01:802b7e10;",
+  "failure_pc": 2148932972,
+  "failure_lr": 2148932972,
+  "failure_stack": [
+    {
+      "sp": 2150334000,
+      "saved_lr": 2148932972
+    },
+    {
+      "sp": 2150334144,
+      "saved_lr": 2148906196
+    },
+    {
+      "sp": 2150334160,
+      "saved_lr": 2148899196
+    },
+    {
+      "sp": 2150334176,
+      "saved_lr": 2148886924
+    },
+    {
+      "sp": 2150334288,
+      "saved_lr": 2148892016
+    },
+    {
+      "sp": 2150334304,
+      "saved_lr": 2148735208
+    },
+    {
+      "sp": 2150334472,
+      "saved_lr": 2148730476
+    },
+    {
+      "sp": 2150334488,
+      "saved_lr": 2148716564
+    },
+    {
+      "sp": 2150334504,
+      "saved_lr": 2148268848
+    },
+    {
+      "sp": 2150334520,
+      "saved_lr": 2148133116
+    },
+    {
+      "sp": 2150335112,
+      "saved_lr": 2148915332
+    },
+    {
+      "sp": 2150335128,
+      "saved_lr": 0
+    }
+  ],
+  "dolphin_exit_code": 0
+}

@@ -8,6 +8,28 @@ use crate::home_overlay_app::{
 };
 use crate::platform::input::InputFrame;
 
+/// Offset of a slide into view, in units of 1/256 of its travel.
+pub fn slide_remaining(elapsed: u64, ticks_per_second: u64) -> i16 {
+    let t = (elapsed.saturating_mul(60 * 26) / ticks_per_second).min(256) as i32;
+    (256 - t * t * (3 * 256 - 2 * t) / (256 * 256)) as i16
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ClosePhase {
+    Drawer,
+    Strip,
+}
+
+impl ClosePhase {
+    /// Back closes just the drawer. HOME and exit actions also close the strip.
+    pub fn next(self, close_home: bool) -> Option<Self> {
+        match self {
+            Self::Drawer if close_home => Some(Self::Strip),
+            _ => None,
+        }
+    }
+}
+
 /// Restore the saved display after the overlay loop, including on failure.
 pub fn finish_overlay<T>(
     result: Result<T, alloc::string::String>,
@@ -155,6 +177,17 @@ impl HomeOverlaySession {
 mod tests {
     use super::*;
     use crate::home_overlay_app::Key;
+
+    #[test]
+    fn home_close_finishes_the_drawer_before_the_strip() {
+        let ticks = 60 * 26;
+        assert_eq!(slide_remaining(0, ticks), 256);
+        assert_eq!(slide_remaining(128, ticks), 128);
+        assert_eq!(slide_remaining(256, ticks), 0);
+        assert_eq!(ClosePhase::Drawer.next(false), None);
+        assert_eq!(ClosePhase::Drawer.next(true), Some(ClosePhase::Strip));
+        assert_eq!(ClosePhase::Strip.next(true), None);
+    }
 
     #[test]
     fn restores_display_after_overlay_failure_and_reports_both_errors() {

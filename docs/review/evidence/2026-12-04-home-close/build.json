@@ -1,0 +1,15 @@
+{
+  "dol_sha256": "d9d779dc701f2cf7565a6d086f0b943967044502297c42a1cdbf3fb035bb8df7",
+  "dol_bytes": 2682880,
+  "development_wrapper": false,
+  "hbc_base_revision": "3df642cd419d20f15c5b4e1e0c276981825f2b25",
+  "sdk_revision": "6e2edbe033b1e5b79b76f98dd7d437d0f77ecdf5",
+  "source_files": {
+    "src/home_overlay.rs": "acd57e15530ae28f3366d5580dd83f9b085b46e6c2e2797a695abb2ca4283bd8",
+    "src/home_overlay_app.rs": "a3263b962d723ba01434c7dbbb04cdcb86d77a88a475a2fb56be681adfead2bd",
+    "src/home_overlay_host.rs": "545aaf119a5634d6ffcbc7e36507de842f471a152aeb6437507a2c83ef8f1247",
+    "src/main.rs": "ab177b2d9db59f55c674531a6a0938a728d8a4a1462b1d318d2f617d2c605401",
+    "src/render.rs": "e573945d50a08733666e8458c935519433464b7983340a3a71f78a216038e1fe"
+  },
+  "physical_wii_tested": false
+}

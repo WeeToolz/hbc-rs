@@ -552,7 +552,7 @@ pub fn home_overlay_animated_frame(
         }
     };
     let _ = overlay.visit_rects(width, height, |item| {
-        let in_panel = hbc_panel.is_some() && item.y < height - 96;
+        let in_panel = item.y < height - 96;
         let bounds = rect(
             item.x as f32 + f32::from(if in_panel { panel_offset } else { 0 }),
             item.y as f32,
@@ -684,7 +684,7 @@ pub fn home_overlay_animated_frame(
         }
     }
     if strip_offset != 0 {
-        // Only the strip is present during its entry transition.
+        // The drawer finishes closing before the strip starts moving.
         for fill in &mut frame.fills {
             fill.bounds.y += f32::from(strip_offset);
         }
@@ -696,32 +696,71 @@ pub fn home_overlay_animated_frame(
 }
 
 fn draw_home_focus_glow(frame: &mut Frame, bounds: Rect) {
-    for distance in 1..8 {
-        let t = 1.0 - distance as f32 / 8.0;
-        let color = Color {
+    const SIZE: i32 = 8;
+    let height = bounds.height as i32;
+    let radius = 6.min(height / 2);
+    let color_at = |dx: i32, dy: i32| {
+        let distance = libm::sqrtf((dx * dx + dy * dy) as f32) - radius as f32;
+        let t = 1.0 - distance / SIZE as f32;
+        (distance > 0.0 && t > 0.0).then(|| Color {
             alpha: (130.0 * t * t * (3.0 - 2.0 * t)) as u8,
             ..Color::rgb(79, 184, 255)
-        };
-        let d = distance as f32;
-        for band in [
-            rect(bounds.x, bounds.y - d, bounds.width, 1.0),
-            rect(
-                bounds.x,
-                bounds.y + bounds.height + d - 1.0,
-                bounds.width,
-                1.0,
-            ),
-            rect(bounds.x - d, bounds.y, 1.0, bounds.height),
-            rect(
-                bounds.x + bounds.width + d - 1.0,
-                bounds.y,
-                1.0,
-                bounds.height,
-            ),
-        ] {
-            frame.fill(band, color);
+        })
+    };
+    let r = radius as f32;
+    let middle = height - 2 * radius;
+    if middle > 0 {
+        for dx in radius + 1..radius + SIZE {
+            if let Some(color) = color_at(dx, 0) {
+                let x = r - dx as f32;
+                frame.fill(rect(bounds.x + x, bounds.y + r, 1.0, middle as f32), color);
+                frame.fill(
+                    rect(
+                        bounds.x + bounds.width - x - 1.0,
+                        bounds.y + r,
+                        1.0,
+                        middle as f32,
+                    ),
+                    color,
+                );
+            }
         }
     }
+    for row in (-SIZE..radius).chain(height - radius..height + SIZE) {
+        let dy = (radius - row).max(row - (height - 1 - radius)).max(0);
+        let y = bounds.y + row as f32;
+        if let Some(color) = color_at(0, dy) {
+            frame.fill(rect(bounds.x + r, y, bounds.width - 2.0 * r, 1.0), color);
+        }
+        for dx in 1..radius + SIZE {
+            if let Some(color) = color_at(dx, dy) {
+                let x = r - dx as f32;
+                frame.fill(rect(bounds.x + x, y, 1.0, 1.0), color);
+                frame.fill(rect(bounds.x + bounds.width - x - 1.0, y, 1.0, 1.0), color);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn home_focus_glow_rounds_and_fades_at_the_corners() {
+    let mut frame = Frame::default();
+    draw_home_focus_glow(&mut frame, rect(20, 20, 100, 30));
+    let alpha_at = |x, y| {
+        frame
+            .fills
+            .iter()
+            .find(|fill| {
+                let bounds = fill.bounds;
+                (bounds.x..bounds.right()).contains(&x) && (bounds.y..bounds.bottom()).contains(&y)
+            })
+            .map_or(0, |fill| fill.color.alpha)
+    };
+    assert!(alpha_at(21.5, 19.5) > alpha_at(17.5, 16.5));
+    assert!(alpha_at(17.5, 16.5) > 0);
+    assert_eq!(alpha_at(12.5, 12.5), 0);
+    assert_eq!(alpha_at(17.5, 16.5), alpha_at(122.5, 16.5));
 }
 
 fn draw_home_gradient(frame: &mut Frame, bounds: Rect, stops: [Rgba; 4]) {
@@ -2342,6 +2381,45 @@ fn rect(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn home_drawer_exit_moves_panel_without_moving_strip() {
+        use super::*;
+        use crate::home_overlay_app::{AppHomeOverlay, Key};
+        let mut overlay = AppHomeOverlay::default();
+        overlay.configure_hbc(false);
+        overlay.open_programmatically().unwrap();
+        overlay.tick(Some(Key::Left), false).unwrap();
+        overlay.tick(Some(Key::Confirm), false).unwrap();
+        let status = HomeOverlayStatus {
+            version: "1.1.3",
+            ios: "IOS58",
+            network: "Connected",
+            clock: "12:00",
+            batteries: [None; 4],
+        };
+        let settled = home_overlay_frame(&overlay, LOGICAL_WIDTH, None, &status);
+        let leaving = home_overlay_animated_frame(&overlay, LOGICAL_WIDTH, None, &status, 0, -220);
+        for (label, offset) in [("IOS58", -220.0), ("Exit", 0.0)] {
+            let x = |frame: &Frame| {
+                frame
+                    .text_runs
+                    .iter()
+                    .find(|run| run.value == label)
+                    .unwrap()
+                    .x
+            };
+            assert_eq!(x(&leaving), x(&settled) + offset);
+        }
+        assert_eq!(leaving.fills[0], settled.fills[0]);
+        assert!(
+            settled
+                .fills
+                .iter()
+                .zip(&leaving.fills)
+                .any(|(a, b)| { a.color.alpha < 130 && a.bounds.x - 220.0 == b.bounds.x })
+        );
+    }
+
     #[test]
     fn home_strip_transition_moves_chrome_and_labels_with_the_focus_glow() {
         use super::*;

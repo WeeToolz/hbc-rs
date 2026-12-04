@@ -133,6 +133,7 @@ pub trait OverlayText {
     }
 }
 
+#[derive(Clone)]
 pub struct AppHomeOverlay {
     control: OverlayControl,
     page: Page,
@@ -442,14 +443,7 @@ impl AppHomeOverlay {
                 } else if self.page == Page::Strip {
                     self.control.close()?;
                 } else {
-                    self.selected = match self.page {
-                        Page::Dev => 0,
-                        Page::Hbc => 1,
-                        Page::Exit => 2,
-                        Page::WiiMote => 4,
-                        Page::Strip | Page::SpeakerTest => unreachable!(),
-                    };
-                    self.page = Page::Strip;
+                    self.show_strip();
                 }
             }
             Some(key @ (Key::Up | Key::Down | Key::Left | Key::Right))
@@ -511,6 +505,19 @@ impl AppHomeOverlay {
         result: OperationResult,
     ) -> Result<(), OverlayError> {
         self.control.complete(request, result)
+    }
+
+    /// Switch an open menu, or its saved animation frame, to the strip.
+    pub fn show_strip(&mut self) {
+        self.selected = match self.page {
+            Page::Dev => 0,
+            Page::Hbc => 1,
+            Page::Exit => 2,
+            Page::WiiMote | Page::SpeakerTest => 4,
+            Page::Strip => self.selected,
+        };
+        self.confirm = None;
+        self.page = Page::Strip;
     }
 
     pub fn tick_input_frame(

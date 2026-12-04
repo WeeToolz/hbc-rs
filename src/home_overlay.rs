@@ -61,7 +61,7 @@ pub enum OverlayError {
 
 /// A small control state machine shared by the overlay user interfaces.
 /// All hardware actions remain the responsibility of the calling adapter.
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub struct OverlayControl {
     open: bool,
     pending: Option<Request>,

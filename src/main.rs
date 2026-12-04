@@ -2178,6 +2178,7 @@ fn run_home_overlay(
         app::Action,
         home_overlay::{OperationResult, Request},
         home_overlay_app::{AppHomeOverlay, FrameAction, Page},
+        home_overlay_host::{ClosePhase, slide_remaining},
         platform::{home_overlay, input, lifecycle, renderer, wiiload},
     };
 
@@ -2205,9 +2206,11 @@ fn run_home_overlay(
     let mut speaker = None::<hbc_rs::platform::remote_speaker::Playback>;
     let strip_entered_at = ogc_lwp::sys::now_ticks();
     let mut panel_entered_at = strip_entered_at;
+    let mut closing = None::<(AppHomeOverlay, ClosePhase, u64)>;
+    let remaining = |elapsed| slide_remaining(elapsed, ogc_lwp::sys::TICKS_PER_SECOND);
     ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=1\n"));
     let result = (|| {
-        while overlay.is_open() {
+        while overlay.is_open() || closing.is_some() {
             if let Some(request) = lifecycle::take_request() {
                 lifecycle::defer_exit(deferred_exit, request);
                 break;
@@ -2216,7 +2219,9 @@ fn run_home_overlay(
             // services the connection and queues payloads for the browser.
             let (mut frame, snapshot) = input::scan_with_snapshot()
                 .map_err(|error| format!("HOME controller scan failed: {error:?}."))?;
-            wiiload::merge_remote_input(remote, &mut frame);
+            if closing.is_none() {
+                wiiload::merge_remote_input(remote, &mut frame);
+            }
             // Reborn draws HOME in the 640-wide framebuffer at either aspect.
             const HOME_WIDTH: u16 = hbc_rs::render::LOGICAL_WIDTH;
             if let Some(pointer) = frame.pointer.as_mut() {
@@ -2228,12 +2233,13 @@ fn run_home_overlay(
                 let height = hbc_rs::render::LOGICAL_HEIGHT;
                 pointer.y = home_axis(pointer.y, height, height);
             }
-            let dashboard_consumed = update_controller_dashboard_with_request(
-                dashboard,
-                &snapshot,
-                true,
-                find_requested,
-            );
+            let dashboard_consumed = closing.is_none()
+                && update_controller_dashboard_with_request(
+                    dashboard,
+                    &snapshot,
+                    true,
+                    find_requested,
+                );
             find_requested = false;
             let mut remotes = [false; 4];
             for controller in snapshot.controllers() {
@@ -2270,13 +2276,17 @@ fn run_home_overlay(
                 }
             }
             let now = ogc_lwp::sys::now_ticks();
-            let strip_remaining = home_slide_remaining(now.saturating_sub(strip_entered_at));
-            let mut panel_remaining = if overlay.page() == Page::Hbc {
-                home_slide_remaining(now.saturating_sub(panel_entered_at))
+            let mut strip_remaining = remaining(now.saturating_sub(strip_entered_at));
+            let mut panel_remaining = if overlay.page() != Page::Strip {
+                remaining(now.saturating_sub(panel_entered_at))
             } else {
                 0
             };
-            if !dashboard_consumed && strip_remaining == 0 && panel_remaining == 0 {
+            if closing.is_none()
+                && !dashboard_consumed
+                && strip_remaining == 0
+                && panel_remaining == 0
+            {
                 use hbc_rs::{app::Input, remote_speaker::Sound};
                 let page_before = overlay.page();
                 let network_sound = wiiload::merge_reborn_keys(keys, true, &mut frame);
@@ -2309,6 +2319,7 @@ fn run_home_overlay(
                 } else {
                     overlay.update_hbc_pointer(HOME_WIDTH, hbc_rs::render::LOGICAL_HEIGHT, &frame);
                 }
+                let before = overlay.clone();
                 let request = if let Some(sound) = sound
                     && !frame
                         .pressed
@@ -2320,7 +2331,7 @@ fn run_home_overlay(
                     overlay.tick_input_frame(&frame)
                 }
                 .map_err(|error| format!("HOME input failed: {error:?}."))?;
-                if page_before != Page::Hbc && overlay.page() == Page::Hbc {
+                if page_before == Page::Strip && overlay.page() != Page::Strip {
                     panel_entered_at = now;
                     panel_remaining = 256;
                 }
@@ -2430,17 +2441,54 @@ fn run_home_overlay(
                         .complete(request, operation)
                         .map_err(|error| format!("HOME action completion failed: {error:?}."))?;
                 }
+                if !overlay.is_open()
+                    || (page_before != Page::Strip && overlay.page() == Page::Strip)
+                {
+                    let phase = if page_before == Page::Strip {
+                        ClosePhase::Strip
+                    } else {
+                        ClosePhase::Drawer
+                    };
+                    if !overlay.is_open() {
+                        cancel_home_speaker(speaker.take());
+                    }
+                    closing = Some((before, phase, now));
+                }
             }
-            if !overlay.is_open() {
-                break;
+            if let Some((saved, phase, started)) = &mut closing {
+                let progress = remaining(now.saturating_sub(*started));
+                if progress == 0 {
+                    if let Some(next) = phase.next(!overlay.is_open()) {
+                        saved.show_strip();
+                        *phase = next;
+                        *started = now;
+                    } else {
+                        closing = None;
+                        if !overlay.is_open() {
+                            break;
+                        }
+                    }
+                }
             }
+            let mut presented_close = None;
+            let visible_overlay = if let Some((saved, phase, started)) = &closing {
+                let travel = 256 - remaining(now.saturating_sub(*started));
+                (strip_remaining, panel_remaining) = match phase {
+                    ClosePhase::Drawer => (0, travel),
+                    ClosePhase::Strip => (travel, 0),
+                };
+                presented_close = Some((*phase, travel));
+                saved
+            } else {
+                &overlay
+            };
             let mut scene = if dashboard.is_open() {
                 controller_dashboard_scene(dashboard, logical_width)
             } else {
                 let minutes = ogc_system::time() / ogc_lwp::sys::TICKS_PER_SECOND / 60;
                 let clock = format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60);
                 hbc_rs::render::home_overlay_animated_frame(
-                    &overlay,
+                    visible_overlay,
                     HOME_WIDTH,
                     startup.runtime().theme(),
                     &hbc_rs::render::HomeOverlayStatus {
@@ -2453,10 +2501,15 @@ fn run_home_overlay(
                         }),
                     },
                     (146 * i32::from(strip_remaining) / 256) as i16,
-                    (-440 * i32::from(panel_remaining) / 256) as i16,
+                    (i32::from(match visible_overlay.page() {
+                        Page::WiiMote | Page::SpeakerTest => panel_remaining,
+                        _ => -panel_remaining,
+                    }) * 440
+                        / 256) as i16,
                 )
             };
-            if !dashboard.is_open()
+            if closing.is_none()
+                && !dashboard.is_open()
                 && (overlay.speaker_channel().is_some()
                     || matches!(overlay.page(), Page::Strip | Page::Hbc))
                 && let Some(pointer) = frame.pointer
@@ -2473,9 +2526,26 @@ fn run_home_overlay(
                 .and_then(|()| video.present())
                 .map_err(|error| format!("Could not display HOME: {error:?}."))?;
             }
+            if let Some((phase, 0)) = presented_close {
+                ogc_system::report(format_args!(
+                    "HBC_UI_EVENT v=1 name=home_close phase={phase:?}\n"
+                ));
+            }
         }
         Ok(action)
     })();
+    cancel_home_speaker(speaker);
+    let result = hbc_rs::home_overlay_host::finish_overlay(result, || {
+        video
+            .restore_display(&snapshot)
+            .map_err(|error| format!("Could not restore the browser: {error:?}."))
+    });
+    ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=0\n"));
+    result
+}
+
+#[cfg(all(target_arch = "powerpc", not(feature = "legacy-main-menu")))]
+fn cancel_home_speaker(speaker: Option<hbc_rs::platform::remote_speaker::Playback>) {
     if let Some(stream) = speaker {
         let channel = stream.channel();
         let pending_before = u8::from(stream.pending());
@@ -2487,21 +2557,6 @@ fn run_home_overlay(
             "HBC_UI_EVENT v=1 name=speaker_cancel channel={channel} pending_before={pending_before} pending_after={pending_after} sent={sent} length={length}\n"
         ));
     }
-    let result = hbc_rs::home_overlay_host::finish_overlay(result, || {
-        video
-            .restore_display(&snapshot)
-            .map_err(|error| format!("Could not restore the browser: {error:?}."))
-    });
-    ogc_system::report(format_args!("HBC_UI_EVENT v=1 name=home_overlay open=0\n"));
-    result
-}
-
-#[cfg(all(target_arch = "powerpc", not(feature = "legacy-main-menu")))]
-fn home_slide_remaining(elapsed_ticks: u64) -> i16 {
-    // Reborn approaches 256 at 26 steps per sixtieth of a second.
-    let t =
-        (elapsed_ticks.saturating_mul(60 * 26) / ogc_lwp::sys::TICKS_PER_SECOND).min(256) as i32;
-    (256 - t * t * (3 * 256 - 2 * t) / (256 * 256)) as i16
 }
 
 #[cfg(target_arch = "powerpc")]
