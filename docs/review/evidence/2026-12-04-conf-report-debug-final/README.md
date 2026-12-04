@@ -1,8 +1,9 @@
 # Settings startup trace in Dolphin
 
 This run compared the normal diagnostic build with the settings-first build.
-Both builds started from Reborn C and received the Wii run's report arguments.
-The report address used the Mac host address that Dolphin could reach.
+Both builds started from Reborn C and used the Wii run's run ID and probe
+options. The report address used the Mac host address that Dolphin could
+reach, and each build used its own DOL hash as the build ID.
 
 ## Results
 
