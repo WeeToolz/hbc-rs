@@ -1,0 +1,77 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home-pipe/dolphin-20261203-205604-12895868039625.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home-pipe/dolphin-20261203-205607-12898455863250.png"
+    },
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home-pipe/dolphin-20261203-205625-12916933371125.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home-pipe/dolphin-20261203-205627-12919116208541.png"
+    },
+    {
+      "name": "home-left",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home-pipe/dolphin-20261203-205629-12921322211291.png"
+    },
+    {
+      "name": "home-submenu",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home-pipe/dolphin-20261203-205632-12923505668500.png"
+    },
+    {
+      "name": "home-submenu-back",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home-pipe/dolphin-20261203-205634-12925688982625.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home-pipe/dolphin-20261203-205636-12927880670833.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/wii-diagnostic-sd/apps/hbc-rs-diagnostic",
+      "path": "sd:/apps/hbc-rs-diagnostic/boot.dol",
+      "bytes": 2732480,
+      "sha256": "c1cbda2340dbcfa534db5656071533bda8e3ac2b93212a5510c13d3c93875f42"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-ap1df5zb/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-ap1df5zb",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=True",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc0000000025000000000000000000000000",
+  "dolphin_exit_code": 0
+}

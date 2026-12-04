@@ -1,0 +1,8 @@
+53:19:940 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX SETUP DONE
+53:19:943 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX FIRST CLEAR QUEUED
+53:19:944 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX FIRST CLEAR DONE
+53:19:946 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX SECOND CLEAR QUEUED
+53:19:948 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: GX SECOND CLEAR DONE
+53:20:878 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: Wiiload receiver state changed to Starting
+53:24:051 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: first rendered frame ready for scanout
+53:24:071 Core/HW/EXI/EXI_DeviceIPL.cpp:306 N[OSREPORT]: HBC: Wiiload receiver state changed to Listening

@@ -1,0 +1,107 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": false,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home/app-browser.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/home/app-details.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/wii-diagnostic-sd/apps/hbc-rs-diagnostic",
+      "path": "sd:/apps/hbc-rs-diagnostic/boot.dol",
+      "bytes": 2732480,
+      "sha256": "c1cbda2340dbcfa534db5656071533bda8e3ac2b93212a5510c13d3c93875f42"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-jcftm9lz/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-jcftm9lz",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=True",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc0000000025000000000000000000000000",
+  "error": "timed out",
+  "failure_stop": "T0540:8016c1a8;01:817f13b0;",
+  "failure_pc": 2148977360,
+  "failure_lr": 2148977360,
+  "failure_stack": [
+    {
+      "sp": 2172588976,
+      "saved_lr": 2148977360
+    },
+    {
+      "sp": 2172589120,
+      "saved_lr": 2148950584
+    },
+    {
+      "sp": 2172589136,
+      "saved_lr": 2148943584
+    },
+    {
+      "sp": 2172589152,
+      "saved_lr": 2148931312
+    },
+    {
+      "sp": 2172589264,
+      "saved_lr": 2148936404
+    },
+    {
+      "sp": 2172589280,
+      "saved_lr": 2148760656
+    },
+    {
+      "sp": 2172589328,
+      "saved_lr": 2148758384
+    },
+    {
+      "sp": 2172589344,
+      "saved_lr": 2148463224
+    },
+    {
+      "sp": 2172589360,
+      "saved_lr": 2148206680
+    },
+    {
+      "sp": 2172589392,
+      "saved_lr": 2147539672
+    },
+    {
+      "sp": 2172649408,
+      "saved_lr": 2148994744
+    },
+    {
+      "sp": 2172649456,
+      "saved_lr": 2147500104
+    }
+  ],
+  "dolphin_exit_code": 0
+}

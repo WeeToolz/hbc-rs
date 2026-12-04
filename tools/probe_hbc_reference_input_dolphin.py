@@ -82,6 +82,9 @@ def main():
                         help='Check entry to and return from sys_init at the address from the matching ELF')
     parser.add_argument('--startup-main-entry', type=lambda value: int(value, 0),
                         help='Read argc, argv and the loader descriptor at Rust main in the matching ELF')
+    parser.add_argument('--startup-breakpoint', type=lambda value: int(value, 0),
+                        action='append', default=[], metavar='ADDRESS',
+                        help='Verify a breakpoint after the entry checks; repeat in execution order')
     parser.add_argument('--invalid-startup-argv', action='store_true',
                         help='Use Dolphin GDB to give Rust an argument range crossing the MEM1 limit')
     parser.add_argument('--debug-port', type=int, default=55287)
@@ -90,6 +93,8 @@ def main():
     parser.add_argument('--xfb-pointer-address', type=lambda value: int(value, 0),
                         help='Matching ELF address of a 640x480 MEM1 framebuffer pointer; inspect on capture failure')
     args = parser.parse_args()
+    if args.startup_breakpoint and not args.verify_app_entry:
+        parser.error('--startup-breakpoint requires --verify-app-entry')
     if args.home_close and (not args.home_overlay or not args.home_framebuffer_host):
         parser.error('--home-close requires --home-overlay and --home-framebuffer-host')
     if args.home_close and args.controller_dashboard:
@@ -371,6 +376,17 @@ def main():
                             debug.stopped_at(return_address, 30)
                             debug.breakpoint(return_address, False)
                             result['system_init']['returned'] = True
+                        if args.startup_breakpoint:
+                            result['startup_breakpoints'] = []
+                            for address in args.startup_breakpoint:
+                                debug.breakpoint(address)
+                                debug.send('c')
+                                stop = debug.stopped_at(address, 30)
+                                result['startup_breakpoints'].append({
+                                    'address': hex(address), 'stop': stop,
+                                })
+                                debug.breakpoint(address, False)
+                                print(f'Startup breakpoint reached at {address:#010x}', flush=True)
                         debug.send('c')
                     time.sleep(args.post_launch_seconds)
                     if not args.home_overlay:

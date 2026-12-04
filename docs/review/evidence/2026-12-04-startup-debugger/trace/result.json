@@ -1,0 +1,95 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/trace/dolphin-20261203-205224-12676021806791.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/trace/dolphin-20261203-205227-12678619245125.png"
+    },
+    {
+      "name": "app-after-load",
+      "screenshot": "docs/review/evidence/2026-12-04-startup-debugger/trace/dolphin-20261203-205247-12698972496375.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/wii-diagnostic-sd/apps/hbc-rs-diagnostic",
+      "path": "sd:/apps/hbc-rs-diagnostic/boot.dol",
+      "bytes": 2732480,
+      "sha256": "c1cbda2340dbcfa534db5656071533bda8e3ac2b93212a5510c13d3c93875f42"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-1et_pt6g/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-1et_pt6g",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc0000000025000000000000000000000000",
+  "startup_stack": {
+    "runtime_entry": "0x80170c78",
+    "address": "0x817ffff0",
+    "back_chain": 0
+  },
+  "startup_main": {
+    "entry": "0x8000b3f8",
+    "argc": 1,
+    "argv": "0x80606268",
+    "descriptor": "5f6172678060624000000025000000018060626880606270"
+  },
+  "system_init": {
+    "entry": "0x801277c4",
+    "return_address": "0x8012434c",
+    "returned": true
+  },
+  "startup_breakpoints": [
+    {
+      "address": "0x8002fc00",
+      "stop": "T0540:8002fc00;01:817f1550;"
+    },
+    {
+      "address": "0x8001cc0c",
+      "stop": "T0540:8001cc0c;01:817f1550;"
+    },
+    {
+      "address": "0x8001df6c",
+      "stop": "T0540:8001df6c;01:817f13d0;"
+    },
+    {
+      "address": "0x8001dfdc",
+      "stop": "T0540:8001dfdc;01:817f13d0;"
+    },
+    {
+      "address": "0x8001e06c",
+      "stop": "T0540:8001e06c;01:817f13d0;"
+    }
+  ],
+  "dolphin_exit_code": 0
+}

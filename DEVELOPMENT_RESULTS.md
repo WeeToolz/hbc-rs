@@ -591,3 +591,13 @@ C, but exited before a verified browser frame. The wrapper requires report
 and recovery arguments. Its actual error value was not captured. No
 physical Wii or SD test was done. See the
 [commands, captures, build identity, and failed attempts](docs/review/evidence/2026-12-04-home-close/README.md).
+
+## Startup diagnostic with Dolphin debugger (2026-12-04 UTC)
+
+The `startup-diagnostics` build of `c5ed13d` includes the HOME close changes.
+Dolphin 2609a loaded it through Reborn C and stopped at the DOL entry,
+Rust startup and main, system initialization and its return, video setup,
+and the first two GX clear submissions. Both clears completed. The captured
+browser shows the diagnostic white square. The retained ZIP contains the
+same DOL, and Wii Clippy passed. The physical Wii was unavailable.
+See the [breakpoints and captures](docs/review/evidence/2026-12-04-startup-debugger/README.md).
