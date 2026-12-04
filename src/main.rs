@@ -154,6 +154,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
 
     #[cfg(feature = "startup-diagnostics")]
     hbc_rs::platform::diagnostics::mark("CONF START");
+    #[cfg(feature = "startup-diagnostics")]
+    hbc_rs::platform::diagnostics::event("CONF MARK RETURNED");
     let _ = ogc_conf::init();
     #[cfg(feature = "startup-diagnostics")]
     hbc_rs::platform::diagnostics::mark("CONF READY");
