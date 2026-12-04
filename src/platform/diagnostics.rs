@@ -638,13 +638,19 @@ mod wii {
         super::emit_diagnostic_event(label, |label| record_stage(label, false), send_progress);
     }
 
-    pub fn local_marker(label: &str) {
-        show(label, false);
+    pub fn local_marker(label: &str, failed: bool) {
+        show(label, failed);
+    }
+
+    fn network_reporting_enabled() -> bool {
+        // The SD isolation build never opens a diagnostic connection, even
+        // when a loader passes otherwise valid report arguments.
+        !cfg!(feature = "startup-conf-first") && REPORT_READY.load(Ordering::Acquire)
     }
 
     /// Establish reporting before NAND/theme loading can block startup.
     pub fn begin_reporting() {
-        if !REPORT_READY.load(Ordering::Acquire) {
+        if !network_reporting_enabled() {
             return;
         }
         show("REPORT NETWORK START", false);
@@ -661,7 +667,7 @@ mod wii {
 
     pub fn fail(label: &str) -> bool {
         show(label, true);
-        if !send_report(false) && REPORT_READY.load(Ordering::Acquire) {
+        if network_reporting_enabled() && !send_report(false) {
             show(report_error_label(), true);
             hold_for_report_error();
         }
@@ -717,7 +723,7 @@ mod wii {
     /// Collect frame intervals after the first HBC frame. Returns true after
     /// the report is sent when the caller requested a restart.
     pub fn sample_frame() -> bool {
-        if !REPORT_READY.load(Ordering::Acquire) || REPORT_SENT.load(Ordering::Acquire) {
+        if !network_reporting_enabled() || REPORT_SENT.load(Ordering::Acquire) {
             return false;
         }
         let now = ogc_core::powerpc::read_timebase();
@@ -813,8 +819,8 @@ mod wii {
     }
 
     fn hold_for_report_error() {
-        for _ in 0..180 {
-            ogc_video::wait_vsync();
+        if !super::wait_for_retraces(180, || ogc_video::wait_vsync_timeout_us(100_000)) {
+            record_stage("REPORT ERROR HOLD RETRACE TIMEOUT", true);
         }
     }
 
@@ -872,7 +878,7 @@ mod wii {
     /// Send a snapshot before synchronous application startup can freeze.
     /// This reports no runtime pass/fail result and does not request a reset.
     pub fn startup_checkpoint(label: &str) -> Option<bool> {
-        if !REPORT_READY.load(Ordering::Acquire) {
+        if !network_reporting_enabled() {
             return None;
         }
         show(label, false);
@@ -885,7 +891,7 @@ mod wii {
     fn capture_milestone(label: &str) -> bool {
         matches!(
             label,
-            "CONF READY"
+            "CONF OK"
                 | "GX 2D READY"
                 | "NAND SETTINGS READY"
                 | "THEME TEXTURES READY"
@@ -898,7 +904,7 @@ mod wii {
     }
 
     fn capture_stage() {
-        if !REPORT_READY.load(Ordering::Acquire) || REPORT_SENT.load(Ordering::Acquire) {
+        if !network_reporting_enabled() || REPORT_SENT.load(Ordering::Acquire) {
             return;
         }
         if !send_report_kind(false, true) {
@@ -910,7 +916,7 @@ mod wii {
     fn send_report_kind(passed: bool, checkpoint: bool) -> bool {
         use ogc_network as network;
 
-        if !REPORT_READY.load(Ordering::Acquire) || REPORT_SENT.load(Ordering::Acquire) {
+        if !network_reporting_enabled() || REPORT_SENT.load(Ordering::Acquire) {
             return false;
         }
         if !checkpoint && REPORT_SENT.swap(true, Ordering::AcqRel) {
@@ -1072,8 +1078,8 @@ mod wii {
                 attached >= 0
             },
             || {
-                for _ in 0..12 {
-                    ogc_video::wait_vsync();
+                if !super::wait_for_retraces(12, || ogc_video::wait_vsync_timeout_us(100_000)) {
+                    record_stage("REPORT RETRY RETRACE TIMEOUT", true);
                 }
             },
         );
@@ -1170,7 +1176,7 @@ mod wii {
     }
 
     fn report_restart_requested() -> bool {
-        if !REPORT_READY.load(Ordering::Acquire) {
+        if !network_reporting_enabled() {
             return false;
         }
         unsafe {

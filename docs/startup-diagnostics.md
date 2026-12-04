@@ -35,6 +35,24 @@ cargo xtask elf-to-dol \
   ../hbc-rs/target/hbc-rs-startup.dol
 ```
 
+### Settings-first SD isolation
+
+For a physical Wii that goes black, build with `--features startup-conf-first`
+instead of `--features startup-diagnostics`. Convert the ELF to
+`target/hbc-rs-startup.dol`, then run `python3 tools/package-wii.py --diagnostics`
+from this repository to package the SD app. Boot it with the same loader used
+for the Reborn control.
+
+This variant paints local startup markers and does not send diagnostic
+reports, even if report arguments are present. The normal Wiiload receiver
+starts only after the first frame's retrace. `CONF START` means the settings
+read is about to run; `CONF OK` means it succeeded. `CONF ERROR <code>` means
+it returned a failure; HBC logs that code and uses the 4:3 viewport. The two
+early video checkpoints, `VI CONFIG RETRACE WAIT` and `VI SETTLE RETRACE WAIT`,
+distinguish which wait stopped if the timeout label cannot reach the screen.
+
+### Reading the diagnostic
+
 The diagnostic starts with a CPU-rendered framebuffer. Its label changes as
 startup reaches each stage. Read the last label if it stops. Red means HBC
 reported an error or panic. The early labels include heap setup, video setup,

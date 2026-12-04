@@ -1,5 +1,37 @@
 # Development results
 
+## Settings and video isolation from emulated SD — 2026-12-04
+
+The `startup-conf-first` diagnostic uses local settings and video markers.
+It disables diagnostic reporting and starts the normal Wiiload receiver
+after the first browser frame's retrace. A settings error shows its return
+code and selects the 4:3 viewport. The two early VI waits have separate
+timeout labels.
+
+Dolphin 2609a loaded the packaged app from a private 4:3 emulated SD card
+through Reborn C 1.10.7. The debugger verified the loaded entry bytes and
+stopped after the settings call (`0x8000b920`), after video initialization
+(`0x8000ba1c`), and at Wiiload receiver startup (`0x80008fe0`), in that
+order. The final capture shows the Rust browser and GX diagnostic square.
+The emulator log shows one app on SD and the receiver in `Starting`.
+The host suite passed 534 tests with `startup-conf-first` enabled.
+
+- [Debugger and launch result](docs/review/evidence/2026-12-04-sd-isolation-dolphin/result.json)
+- [Browser capture](docs/review/evidence/2026-12-04-sd-isolation-dolphin/dolphin-20261204-011112-28204242873750.png)
+- DOL SHA-256 `687910f3bd14f746bd58431624bd4eaf77193b6c12af9d7bb6b5d18bdd84514b`
+- ELF SHA-256 `27b1d6035fe5bc309361cd93aa63ae7cb81e9d0b421a32eaa916f72dbac41f5f`
+
+To repeat the emulator run, build and package the SD variant as described in
+[startup diagnostics](docs/startup-diagnostics.md). Run
+`tools/probe_hbc_reference_input_dolphin.py` with the Reborn C DOL as
+`--image`, the packaged app folder as `--app-dir`, a new `--output` folder,
+and `--single-core --wii-4-3 --verify-app-entry`. Add the breakpoints from
+the matching ELF in order and use `--post-launch-seconds 8`.
+
+This run used SD launch arguments. It did not inject settings or VI failures,
+check receiver connectivity, or exercise a physical Wii. The last visible
+label on the Wii remains the next required observation.
+
 ## Independent USB volumes and DRY review — 2026-10-23
 
 The shared SDK now owns two independent USB drive contexts. HBC adds `usb2:`

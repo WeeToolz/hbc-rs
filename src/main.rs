@@ -154,28 +154,33 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
         }
     }
 
-    #[cfg(all(feature = "startup-diagnostics", not(feature = "startup-conf-first")))]
-    hbc_rs::platform::diagnostics::mark("CONF START");
-    #[cfg(all(feature = "startup-diagnostics", not(feature = "startup-conf-first")))]
-    hbc_rs::platform::diagnostics::event("CONF MARK RETURNED");
-    #[cfg(feature = "startup-conf-first")]
-    hbc_rs::platform::diagnostics::local_marker("CONF START LOCAL");
-    let _ = ogc_conf::init();
-    #[cfg(feature = "startup-conf-first")]
-    {
-        hbc_rs::platform::diagnostics::local_marker("CONF RETURNED LOCAL");
-        hbc_rs::platform::diagnostics::begin_reporting();
-        hbc_rs::platform::diagnostics::startup_checkpoint("STARTUP CHECKPOINT AFTER SETTINGS");
+    #[cfg(feature = "startup-diagnostics")]
+    hbc_rs::platform::diagnostics::local_marker("CONF START", false);
+    let conf_result = ogc_conf::init();
+    if conf_result < 0 {
+        ogc_system::report(format_args!(
+            "HBC: Wii settings initialization failed: {conf_result}; using 4:3 viewport\n"
+        ));
+        #[cfg(feature = "startup-diagnostics")]
+        {
+            hbc_rs::platform::diagnostics::local_marker(
+                &alloc::format!("CONF ERROR {conf_result}"),
+                true,
+            );
+            hbc_rs::platform::diagnostics::hold();
+        }
+    } else {
+        #[cfg(feature = "startup-diagnostics")]
+        hbc_rs::platform::diagnostics::mark("CONF OK");
     }
     #[cfg(feature = "startup-diagnostics")]
-    hbc_rs::platform::diagnostics::mark("CONF READY");
-    #[cfg(feature = "startup-diagnostics")]
     hbc_rs::platform::diagnostics::mark_fp_state("FP AFTER CONF ON", "FP AFTER CONF OFF");
-    let view_width = if ogc_conf::get_aspect_ratio() == ogc_conf::CONF_ASPECT_16_9 as i32 {
-        hbc_rs::render::WIDE_LOGICAL_WIDTH
-    } else {
-        hbc_rs::render::LOGICAL_WIDTH
-    };
+    let view_width =
+        if conf_result >= 0 && ogc_conf::get_aspect_ratio() == ogc_conf::CONF_ASPECT_16_9 as i32 {
+            hbc_rs::render::WIDE_LOGICAL_WIDTH
+        } else {
+            hbc_rs::render::LOGICAL_WIDTH
+        };
     #[cfg(feature = "debugger-network")]
     ogc_system::report(format_args!(
         "HBC_UI_EVENT v=1 name=viewport width={view_width} height=480\n"
@@ -189,8 +194,17 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                     "HBC: video initialization failed: {error:?}\n"
                 ));
                 #[cfg(feature = "startup-diagnostics")]
-                if hbc_rs::platform::diagnostics::fail("VIDEO OR GX FIFO ERROR") {
-                    reset_after_diagnostic_report();
+                {
+                    use hbc_rs::platform::video::VideoError;
+                    let label = match error {
+                        VideoError::ViConfigureRetraceTimeout => "VI CONFIG RETRACE TIMEOUT",
+                        VideoError::ViSettleRetraceTimeout => "VI SETTLE RETRACE TIMEOUT",
+                        VideoError::GxDrawTimeout => "GX INITIAL DISPLAY TIMEOUT",
+                        _ => "VIDEO OR GX FIFO ERROR",
+                    };
+                    if hbc_rs::platform::diagnostics::fail(label) {
+                        reset_after_diagnostic_report();
+                    }
                 }
                 return -2;
             }
@@ -221,14 +235,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     let mut background_animation =
         hbc_rs::render::BackgroundAnimation::new(view_width, now as u32, minute_cycle);
     hbc_rs::platform::wiiload::initialize_transfer_style(ogc_lwp::sys::now_ticks() as u32);
-    #[cfg(feature = "startup-diagnostics")]
-    hbc_rs::platform::diagnostics::mark("NETWORK WORKER START");
-    if hbc_rs::platform::wiiload::start().is_err() {
-        startup.runtime_mut().show_notice_with_kind(
-            "Could not start the network receiver.",
-            hbc_rs::app::NoticeKind::Error,
-        );
-    }
+    #[cfg(not(feature = "startup-conf-first"))]
+    start_wiiload_receiver(&mut startup);
     let mut display_ready = false;
     let mut init_duration_ms = None;
     let mut frames_since_storage_scan = 0u8;
@@ -1283,8 +1291,6 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             ogc_system::report(format_args!(
                 "HBC: first rendered frame ready for scanout\n"
             ));
-            #[cfg(feature = "startup-diagnostics")]
-            hbc_rs::platform::diagnostics::complete();
         }
         #[cfg(feature = "startup-diagnostics")]
         if !ogc_video::wait_vsync_timeout_us(1_000_000) {
@@ -1296,6 +1302,12 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             loop {
                 hbc_rs::platform::diagnostics::hold();
             }
+        }
+        #[cfg(feature = "startup-diagnostics")]
+        if first_frame {
+            hbc_rs::platform::diagnostics::complete();
+            #[cfg(feature = "startup-conf-first")]
+            start_wiiload_receiver(&mut startup);
         }
         #[cfg(feature = "startup-diagnostics")]
         hbc_rs::platform::diagnostics::runtime_stage(256, "RUNTIME VI RETRACE DONE");
@@ -1705,6 +1717,18 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 }
             }
         }
+    }
+}
+
+#[cfg(target_arch = "powerpc")]
+fn start_wiiload_receiver(startup: &mut hbc_rs::platform::startup::WiiStartup) {
+    #[cfg(feature = "startup-diagnostics")]
+    hbc_rs::platform::diagnostics::mark("NETWORK WORKER START");
+    if hbc_rs::platform::wiiload::start().is_err() {
+        startup.runtime_mut().show_notice_with_kind(
+            "Could not start the network receiver.",
+            hbc_rs::app::NoticeKind::Error,
+        );
     }
 }
 

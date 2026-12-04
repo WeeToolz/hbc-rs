@@ -1,0 +1,71 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-sd-isolation-dolphin/dolphin-20261204-011054-28185502346750.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-04-sd-isolation-dolphin/dolphin-20261204-011056-28188087323750.png"
+    },
+    {
+      "name": "app-after-load",
+      "screenshot": "docs/review/evidence/2026-12-04-sd-isolation-dolphin/dolphin-20261204-011112-28204242873750.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/target/wii-diagnostic-sd/apps/hbc-rs-diagnostic",
+      "path": "sd:/apps/hbc-rs-diagnostic/boot.dol",
+      "bytes": 2722944,
+      "sha256": "687910f3bd14f746bd58431624bd4eaf77193b6c12af9d7bb6b5d18bdd84514b"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-b5s6ok8f/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-b5s6ok8f",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc0000000025000000000000000000000000",
+  "startup_breakpoints": [
+    {
+      "address": "0x8000b920",
+      "stop": "T0540:8000b920;01:817f1550;"
+    },
+    {
+      "address": "0x8000ba1c",
+      "stop": "T0540:8000ba1c;01:817f1550;"
+    },
+    {
+      "address": "0x80008fe0",
+      "stop": "T0540:80008fe0;01:817f1550;"
+    }
+  ],
+  "dolphin_exit_code": 0
+}

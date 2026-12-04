@@ -473,6 +473,8 @@ pub enum VideoError {
     GxFifo(ogc_gx::GxFifoError),
     GxDrawTimeout,
     ViRetraceTimeout,
+    ViConfigureRetraceTimeout,
+    ViSettleRetraceTimeout,
     InvalidCaptureDimensions,
     CaptureAllocation,
     GxRect(ogc_gx::GxRectError),
@@ -487,6 +489,8 @@ pub enum VideoError {
 /// Width and height describe the selected XFB mode. The caller chooses HBC's
 /// 640x480 or 852x480 logical viewport and supplies its aspect ratio here.
 pub fn initialize(widescreen: bool) -> Result<VideoSystem, VideoError> {
+    const STARTUP_RETRACE_TIMEOUT_US: u64 = 1_000_000;
+
     ogc_video::init();
     #[cfg(feature = "startup-diagnostics")]
     super::diagnostics::mark_fp_state("FP AFTER VIDEO INIT ON", "FP AFTER VIDEO INIT OFF");
@@ -514,7 +518,11 @@ pub fn initialize(widescreen: bool) -> Result<VideoSystem, VideoError> {
     #[cfg(feature = "startup-diagnostics")]
     super::diagnostics::mark_fp_state("FP AFTER VI CONFIG ON", "FP AFTER VI CONFIG OFF");
     ogc_video::flush();
-    ogc_video::wait_vsync();
+    #[cfg(feature = "startup-diagnostics")]
+    super::diagnostics::mark("VI CONFIG RETRACE WAIT");
+    if !ogc_video::wait_vsync_timeout_us(STARTUP_RETRACE_TIMEOUT_US) {
+        return Err(VideoError::ViConfigureRetraceTimeout);
+    }
     #[cfg(feature = "startup-diagnostics")]
     super::diagnostics::mark_fp_state("FP AFTER RETRACE ON", "FP AFTER RETRACE OFF");
 
@@ -550,8 +558,12 @@ pub fn initialize(widescreen: bool) -> Result<VideoSystem, VideoError> {
         ogc_video::set_next_framebuffer(framebuffer);
     }
     ogc_video::flush();
+    #[cfg(feature = "startup-diagnostics")]
+    super::diagnostics::mark("VI SETTLE RETRACE WAIT");
     for _ in 0..4 {
-        ogc_video::wait_vsync();
+        if !ogc_video::wait_vsync_timeout_us(STARTUP_RETRACE_TIMEOUT_US) {
+            return Err(VideoError::ViSettleRetraceTimeout);
+        }
     }
 
     // GX uses the low arena2 boundary for its FIFO. The HBC allocator reserves
