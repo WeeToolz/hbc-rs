@@ -79,6 +79,7 @@ pub(crate) fn classify_device_presence<E: PartialEq>(
 pub(crate) enum OptionsStoragePlan {
     KeepMounted,
     Busy,
+    Rescan,
     Remount,
 }
 
@@ -88,12 +89,16 @@ pub(crate) fn plan_options_storage(
     active: Option<Volume>,
     wanted: Volume,
     mounted: bool,
-    probe_pending: bool,
+    reselect_device: bool,
+    storage_busy: bool,
 ) -> OptionsStoragePlan {
-    if active == Some(wanted) && mounted {
+    let keep_mount = active == Some(wanted) && mounted;
+    if keep_mount && !reselect_device {
         OptionsStoragePlan::KeepMounted
-    } else if probe_pending {
+    } else if storage_busy {
         OptionsStoragePlan::Busy
+    } else if keep_mount {
+        OptionsStoragePlan::Rescan
     } else {
         OptionsStoragePlan::Remount
     }
@@ -193,20 +198,32 @@ mod device_selection_tests {
     #[test]
     fn sort_only_options_keep_the_mounted_volume_during_a_device_probe() {
         assert_eq!(
-            plan_options_storage(Some(Volume::Sd), Volume::Sd, true, true),
+            plan_options_storage(Some(Volume::Sd), Volume::Sd, true, false, true),
             OptionsStoragePlan::KeepMounted
         );
         assert_eq!(
-            plan_options_storage(Some(Volume::Sd), Volume::Usb, true, true),
+            plan_options_storage(Some(Volume::Sd), Volume::Usb, true, true, true),
             OptionsStoragePlan::Busy
         );
         assert_eq!(
-            plan_options_storage(Some(Volume::Sd), Volume::Sd, false, true),
+            plan_options_storage(Some(Volume::Sd), Volume::Sd, false, false, true),
             OptionsStoragePlan::Busy
         );
         assert_eq!(
-            plan_options_storage(Some(Volume::Sd), Volume::Usb, false, false),
+            plan_options_storage(Some(Volume::Sd), Volume::Usb, false, true, false),
             OptionsStoragePlan::Remount
+        );
+    }
+
+    #[test]
+    fn selecting_the_mounted_usb_again_waits_for_the_probe_then_rescans() {
+        assert_eq!(
+            plan_options_storage(Some(Volume::Usb), Volume::Usb, true, true, true),
+            OptionsStoragePlan::Busy
+        );
+        assert_eq!(
+            plan_options_storage(Some(Volume::Usb), Volume::Usb, true, true, false),
+            OptionsStoragePlan::Rescan
         );
     }
 

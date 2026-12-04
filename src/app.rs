@@ -143,7 +143,9 @@ pub enum Action {
     RestartConsole,
     PreviousPage,
     NextPage,
-    ApplyOptions,
+    ApplyOptions {
+        reselect_device: bool,
+    },
     LoadNetworkConfig,
     SaveNetworkConfig,
     SaveNetworkConfigWithoutBackup,
@@ -305,6 +307,7 @@ pub struct AppController {
     active_device: Option<i32>,
     device_available: [Option<bool>; crate::platform::storage::DEVICE_COUNT],
     pending_device: i32,
+    device_reselected: bool,
     pending_sort: SortOrder,
     options_focus: usize,
     network_config: Option<crate::network_config::NetworkConfig>,
@@ -1426,6 +1429,7 @@ impl AppController {
                 Action::None
             }
             Input::OpenOptions => {
+                self.device_reselected = false;
                 self.pending_device = match self.active_device {
                     Some(device)
                         if crate::platform::storage::Volume::from_settings_index(device)
@@ -1556,6 +1560,7 @@ impl AppController {
     fn activate_option(&mut self, index: usize, catalog: &[AppEntry]) -> Action {
         if index < crate::platform::storage::DEVICE_COUNT {
             self.pending_device = index as i32;
+            self.device_reselected = true;
             return Action::None;
         }
         match index {
@@ -1580,7 +1585,9 @@ impl AppController {
                 };
                 self.reconcile_selection(catalog);
                 self.screen = Screen::Browser;
-                Action::ApplyOptions
+                Action::ApplyOptions {
+                    reselect_device: self.device_reselected,
+                }
             }
             OPTION_BACK => {
                 self.screen = Screen::Browser;
@@ -2503,7 +2510,9 @@ mod tests {
         assert_eq!(controller.options_focus(), OPTION_SORT_NAME);
         assert_eq!(
             controller.handle_pointer(Some(PointerTarget::Option(OPTION_OK)), true, &catalog),
-            Action::ApplyOptions
+            Action::ApplyOptions {
+                reselect_device: false
+            }
         );
         assert_eq!(controller.screen, Screen::Browser);
     }
@@ -2902,12 +2911,40 @@ mod tests {
         assert_eq!(controller.options_focus(), OPTION_OK);
         assert_eq!(
             controller.handle(Input::Confirm, &catalog),
-            Action::ApplyOptions
+            Action::ApplyOptions {
+                reselect_device: false
+            }
         );
         assert_eq!(controller.screen, Screen::Browser);
         assert_eq!(controller.preferred_device(), 1);
         assert_eq!(controller.sort, SortOrder::Name);
         assert_eq!(controller.filter, Filter::All);
+    }
+
+    #[test]
+    fn confirming_a_reselected_drive_requests_a_refresh() {
+        let mut controller = AppController::new();
+        controller.set_active_device(Some(1));
+        controller.set_device_availability([true, true, false, false, false]);
+        controller.handle(Input::OpenOptions, &[]);
+        controller.handle_pointer(Some(PointerTarget::Option(1)), true, &[]);
+        assert_eq!(
+            controller.handle_pointer(Some(PointerTarget::Option(OPTION_OK)), true, &[]),
+            Action::ApplyOptions {
+                reselect_device: true
+            }
+        );
+
+        controller.handle(Input::OpenOptions, &[]);
+        controller.handle_pointer(Some(PointerTarget::Option(1)), true, &[]);
+        controller.handle(Input::Back, &[]);
+        controller.handle(Input::OpenOptions, &[]);
+        assert_eq!(
+            controller.handle_pointer(Some(PointerTarget::Option(OPTION_OK)), true, &[]),
+            Action::ApplyOptions {
+                reselect_device: false
+            }
+        );
     }
 
     #[test]
@@ -3289,7 +3326,9 @@ mod tests {
         assert_eq!(controller.pending_device(), 4);
         assert_eq!(
             controller.handle_pointer(Some(PointerTarget::Option(OPTION_OK)), true, &[]),
-            Action::ApplyOptions
+            Action::ApplyOptions {
+                reselect_device: true
+            }
         );
         assert_eq!(controller.preferred_device(), 4);
     }

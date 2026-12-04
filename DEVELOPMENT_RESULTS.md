@@ -1,5 +1,26 @@
 # Development results
 
+## Options storage rescan
+
+Select a drive in Options and press OK to refresh its app list. If the
+selected drive is already mounted, HBC reads its catalog again without
+remounting it. If a storage operation is in progress, HBC retains the
+confirmed selection and tries again when storage is available.
+
+In Dolphin 2609a (x86_64), the production acceptance runner used a private
+folder-synced SD with two app folders. A sort-only confirmation kept the
+catalog. The reselection returned busy during the probe. After the probe,
+the rescan cleared the list when `/apps` was absent and found both apps
+when the test restored that directory. The `wii-startup-dol-load-api`, `render-hit-test`, and
+`device-availability-api` cases passed. The acceptance DOL SHA-256 is
+`26c09c886e6e41cd3f97fb1bed3058c56ec3a2664c7bd17be2d81ef8079d3907`.
+The SDK revision is `6e2edbe033b1e5b79b76f98dd7d437d0f77ecdf5`.
+Reborn C 1.10.7 launched the packaged normal DOL from a separate private SD.
+The debugger verified the entry bytes, and the Rust browser showed its SD app.
+The normal DOL SHA-256 is
+`d2cd3521fc0d8a851b62258e457e7b46e49f16add7a1ce02847af8137852068f`.
+USB mounting and hot-plug on a physical Wii still need a hardware test.
+
 ## Rust settings pages and network debugger — 2026-12-04
 
 The debug channel passed cooperative pause and resume over TCP 2828 in

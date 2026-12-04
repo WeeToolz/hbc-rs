@@ -783,7 +783,9 @@ mod tests {
         );
         assert_eq!(
             runtime.update_pointer(Some(PointerTarget::Option(crate::app::OPTION_OK)), true),
-            vec![Action::ApplyOptions]
+            vec![Action::ApplyOptions {
+                reselect_device: false
+            }]
         );
         assert_eq!(runtime.settings().current().sort_order, 2);
         let settings = runtime.settings().current().clone();
@@ -821,7 +823,12 @@ mod tests {
             ],
             ..InputFrame::default()
         });
-        assert_eq!(actions, vec![Action::ApplyOptions]);
+        assert_eq!(
+            actions,
+            vec![Action::ApplyOptions {
+                reselect_device: false
+            }]
+        );
         assert_eq!(runtime.settings().current().device, 0);
         assert_eq!(runtime.settings().current().sort_order, 1);
         assert_eq!(

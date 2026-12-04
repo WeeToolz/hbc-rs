@@ -1270,16 +1270,20 @@ impl WiiStartup {
         {
             return Ok(false);
         }
-        let Some(storage) = self.storage.as_mut() else {
+        if self.storage.is_none() {
             return Ok(false);
-        };
-        let catalog =
-            scan_apps_and_record_duration(storage, "apps", EXECUTABLE_SIZE_LIMIT, THEME_SIZE_LIMIT)
-                .map_err(StartupError::CatalogScan)?;
+        }
+        self.rescan_mounted_catalog()?;
+        Ok(true)
+    }
+
+    fn rescan_mounted_catalog(&mut self) -> Result<(), StartupError> {
+        let storage = self.storage.as_mut().ok_or(StartupError::NoStorage)?;
+        let catalog = scan_mounted_apps(storage).map_err(StartupError::CatalogScan)?;
         self.runtime.replace_catalog(catalog);
         self.icon_textures.clear();
         self.attempted_icon_indices.clear();
-        Ok(true)
+        Ok(())
     }
 
     /// Delete the selected app folder and remove it from the live catalog.
@@ -1502,18 +1506,32 @@ impl WiiStartup {
     }
 
     /// Apply the confirmed storage preference and refresh the app catalog.
-    pub fn apply_options(&mut self) -> Result<bool, StartupError> {
-        let preferred = self.runtime.settings().current().device;
+    pub fn apply_options(
+        &mut self,
+        preferred: i32,
+        reselect_device: bool,
+    ) -> Result<bool, StartupError> {
         let wanted = Volume::from_settings_index(preferred).unwrap_or(Volume::Sd);
         match super::storage::plan_options_storage(
             self.volume,
             wanted,
-            self.volume == Some(wanted) && ogc_fat::is_mounted(wanted.mount_name()),
-            self.device_probe_pending(),
+            self.volume == Some(wanted)
+                && self.storage.is_some()
+                && ogc_fat::is_mounted(wanted.mount_name()),
+            reselect_device,
+            self.storage_scan_pending()
+                || self.device_probe_pending()
+                || self.received_zip_install_pending()
+                || self.executable_load_pending()
+                || super::wiiload::devfile_request_active(),
         ) {
             super::storage::OptionsStoragePlan::KeepMounted => return Ok(true),
             super::storage::OptionsStoragePlan::Busy => {
                 return Err(StartupError::StorageScanPending);
+            }
+            super::storage::OptionsStoragePlan::Rescan => {
+                self.rescan_mounted_catalog()?;
+                return Ok(true);
             }
             super::storage::OptionsStoragePlan::Remount => {}
         }
@@ -1673,18 +1691,8 @@ fn mount_preferred_volume(preference: i32) -> MountScanResult {
             };
         }
         STORAGE_SCAN_STAGE.store(STORAGE_STAGE_SCAN_APPS, Ordering::Release);
-        // A missing apps directory is a valid empty catalog. Keep the mounted
-        // volume so later install, refresh, and delete actions can use it.
-        let (catalog, scan_error) = match scan_apps_and_record_duration(
-            &mut storage,
-            "apps",
-            EXECUTABLE_SIZE_LIMIT,
-            THEME_SIZE_LIMIT,
-        ) {
+        let (catalog, scan_error) = match scan_mounted_apps(&mut storage) {
             Ok(catalog) => (catalog, None),
-            Err(crate::catalog::ScanError::AppDirectory(StorageError::Fat(
-                ogc_fat::FatError::NotFound,
-            ))) => (Vec::new(), None),
             Err(error) => (Vec::new(), Some(error)),
         };
         return MountScanResult {
@@ -1704,5 +1712,17 @@ fn mount_preferred_volume(preference: i32) -> MountScanResult {
         scan_error: None,
         mount_errors,
         recovery_error: None,
+    }
+}
+
+fn scan_mounted_apps(
+    storage: &mut FatStorage,
+) -> Result<Vec<AppEntry>, crate::catalog::ScanError<StorageError>> {
+    match scan_apps_and_record_duration(storage, "apps", EXECUTABLE_SIZE_LIMIT, THEME_SIZE_LIMIT) {
+        // A mounted volume without an apps directory has an empty catalog.
+        Err(crate::catalog::ScanError::AppDirectory(StorageError::Fat(
+            ogc_fat::FatError::NotFound,
+        ))) => Ok(Vec::new()),
+        result => result,
     }
 }

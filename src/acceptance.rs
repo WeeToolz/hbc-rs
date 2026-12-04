@@ -989,7 +989,9 @@ fn render_hit_test() -> i32 {
         || options.options_focus() != OPTION_SORT_DATE
         || options.pending_sort() != crate::catalog::SortOrder::ReleaseDate
         || options.handle_pointer(Some(PointerTarget::Option(OPTION_OK)), true, &catalog)
-            != Action::ApplyOptions
+            != (Action::ApplyOptions {
+                reselect_device: true,
+            })
         || options.preferred_device() != 4
     {
         ogc_system::report(format_args!(
@@ -2472,7 +2474,7 @@ fn wii_startup_state_api() -> i32 {
         return -10;
     }
 
-    if startup.apply_options() != Ok(false)
+    if startup.apply_options(0, false) != Ok(false)
         || startup.has_storage()
         || startup.mounted_volume().is_some()
         || startup.unmount_storage().is_err()
@@ -2614,6 +2616,82 @@ fn wii_startup_dol_load_api() -> i32 {
     }
     ogc_system::report(format_args!(
         "PASS FAT-backed valid and malformed DOL loading\n"
+    ));
+    startup.runtime_mut().finish_executable_loading();
+    wii_startup_options_rescan(&mut startup)
+}
+
+fn wii_startup_options_rescan(startup: &mut crate::platform::startup::WiiStartup) -> i32 {
+    use crate::app::{Action, Input, OPTION_OK, PointerTarget};
+    use crate::platform::{input::InputFrame, startup::StartupError, storage::Volume};
+
+    let device = Volume::Sd.settings_index();
+    if startup.mounted_volume() != Some(Volume::Sd)
+        || ogc_fat::rename(c"sd:/apps", c"sd:/parked-apps").is_err()
+    {
+        ogc_system::report(format_args!("FAIL Options rescan fixture rename\n"));
+        return -10;
+    }
+    if startup.apply_options(device, false) != Ok(true) || startup.runtime().catalog().len() != 2 {
+        ogc_system::report(format_args!("FAIL sort-only Options changed the catalog\n"));
+        return -11;
+    }
+    for probe in 0..2 {
+        if startup.refresh_device_availability() != Ok(true) {
+            ogc_system::report(format_args!("FAIL Options rescan probe start\n"));
+            return -12;
+        }
+        if probe == 1 {
+            let runtime = startup.runtime_mut();
+            runtime.update(&InputFrame {
+                pressed: alloc::vec![Input::OpenOptions],
+                ..InputFrame::default()
+            });
+            runtime.update_pointer(Some(PointerTarget::Option(device as usize)), true);
+            if runtime.update_pointer(Some(PointerTarget::Option(OPTION_OK)), true)
+                != [Action::ApplyOptions {
+                    reselect_device: true,
+                }]
+                || startup.apply_options(device, true) != Err(StartupError::StorageScanPending)
+                || startup.runtime().catalog().len() != 2
+            {
+                ogc_system::report(format_args!("FAIL Options rescan waits for device probe\n"));
+                return -13;
+            }
+        }
+        for _ in 0..5_000 {
+            match startup.poll_device_availability() {
+                Ok(false) => {
+                    ogc_lwp::sys::sleep_ticks((ogc_lwp::sys::TICKS_PER_SECOND / 1_000).max(1));
+                }
+                Ok(true) => break,
+                Err(error) => {
+                    ogc_system::report(format_args!(
+                        "FAIL Options rescan device probe {error:?}\n"
+                    ));
+                    return -14;
+                }
+            }
+        }
+        if startup.device_probe_pending() {
+            ogc_system::report(format_args!("FAIL Options rescan device probe timeout\n"));
+            return -14;
+        }
+    }
+    if startup.apply_options(device, true) != Ok(true)
+        || startup.mounted_volume() != Some(Volume::Sd)
+        || !startup.runtime().catalog().is_empty()
+        || ogc_fat::rename(c"sd:/parked-apps", c"sd:/apps").is_err()
+        || startup.apply_options(device, true) != Ok(true)
+        || startup.runtime().catalog().len() != 2
+    {
+        ogc_system::report(format_args!(
+            "FAIL Options rescan did not update the mounted catalog\n"
+        ));
+        return -15;
+    }
+    ogc_system::report(format_args!(
+        "PASS Options rescan waits for a probe and refreshes the mounted catalog\n"
     ));
     0
 }

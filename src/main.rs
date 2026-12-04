@@ -261,6 +261,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     let mut devfile_transfer_identity: Option<(u8, String)> = None;
     let mut devfile_transfer_started_at = 0;
     let mut devfile_catalog_generation = 0;
+    let mut pending_options = None;
     #[cfg(not(feature = "legacy-main-menu"))]
     let mut browser_presented = false;
     let mut controller_dashboard = hbc_rs::controller_dashboard::ControllerDashboard::default();
@@ -299,7 +300,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 no_exit_pending: deferred_exit.is_none(),
                 no_install_pending,
                 no_storage_operation: !startup.storage_scan_pending()
-                    && !startup.device_probe_pending(),
+                    && !startup.device_probe_pending()
+                    && pending_options.is_none(),
                 no_remote_operation: remote_operation.is_none(),
                 no_network_transition: !matches!(
                     screen,
@@ -381,6 +383,11 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             startup
                 .runtime_mut()
                 .show_notice_with_kind(&notice, hbc_rs::app::NoticeKind::Error);
+        }
+        if let Some((device, reselect_device)) = pending_options
+            && apply_confirmed_options(&mut startup, device, reselect_device)
+        {
+            pending_options = None;
         }
         let devfile_now = ogc_lwp::sys::now_ticks();
         if let Some((generation, changed_at)) = hbc_rs::platform::wiiload::devfile_app_change()
@@ -551,7 +558,8 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             startup.executable_load_pending()
                 || startup.received_zip_install_pending()
                 || startup.storage_scan_pending()
-                || startup.device_probe_pending(),
+                || startup.device_probe_pending()
+                || pending_options.is_some(),
         ) {
             let reset = match request {
                 hbc_rs::platform::lifecycle::ExitRequest::ReturnToMenu => {
@@ -701,7 +709,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             }
         }
         frames_since_storage_scan = frames_since_storage_scan.saturating_add(1);
-        if frames_since_storage_scan >= 30 && deferred_exit.is_none() {
+        if frames_since_storage_scan >= 30 && deferred_exit.is_none() && pending_options.is_none() {
             frames_since_storage_scan = 0;
             if startup.runtime().controller().screen == hbc_rs::app::Screen::Options
                 && let Err(error) = startup.refresh_device_availability()
@@ -1609,42 +1617,10 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                 }
                 continue;
             }
-            if action == hbc_rs::app::Action::ApplyOptions {
-                let (persist, mut notice) = match startup.apply_options() {
-                    Ok(true) => (true, None),
-                    Ok(false) => (
-                        true,
-                        Some(String::from(
-                            "The selected storage device is not available.",
-                        )),
-                    ),
-                    Err(hbc_rs::platform::startup::StartupError::CatalogScan(error)) => (
-                        true,
-                        Some(alloc::format!("Could not scan apps: {error:?}.")),
-                    ),
-                    Err(error) => {
-                        ogc_system::report(format_args!(
-                            "HBC: applying Options failed: {error:?}\n"
-                        ));
-                        (
-                            false,
-                            Some(String::from("Could not change the storage device.")),
-                        )
-                    }
-                };
-                if persist
-                    && startup
-                        .runtime_mut()
-                        .save_settings_if_dirty(hbc_rs::platform::settings::save)
-                        .is_err()
-                {
-                    notice = Some(String::from("Could not save the new settings to NAND."));
-                }
-                if let Some(notice) = notice {
-                    startup
-                        .runtime_mut()
-                        .show_notice_with_kind(&notice, hbc_rs::app::NoticeKind::Error);
-                }
+            if let hbc_rs::app::Action::ApplyOptions { reselect_device } = action {
+                let device = startup.runtime().settings().current().device;
+                pending_options = (!apply_confirmed_options(&mut startup, device, reselect_device))
+                    .then_some((device, reselect_device));
                 report_sort_if_changed(sort_order_before_frame, startup.runtime());
                 continue;
             }
@@ -1731,6 +1707,52 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
             }
         }
     }
+}
+
+#[cfg(target_arch = "powerpc")]
+/// Returns false while storage is busy so the main loop can retry.
+fn apply_confirmed_options(
+    startup: &mut hbc_rs::platform::startup::WiiStartup,
+    device: i32,
+    reselect_device: bool,
+) -> bool {
+    use hbc_rs::platform::startup::StartupError;
+
+    let (persist, mut notice) = match startup.apply_options(device, reselect_device) {
+        Ok(true) => (true, None),
+        Ok(false) => (
+            true,
+            Some(String::from(
+                "The selected storage device is not available.",
+            )),
+        ),
+        Err(StartupError::StorageScanPending) => return false,
+        Err(StartupError::CatalogScan(error)) => (
+            true,
+            Some(alloc::format!("Could not scan apps: {error:?}.")),
+        ),
+        Err(error) => {
+            ogc_system::report(format_args!("HBC: applying Options failed: {error:?}\n"));
+            (
+                false,
+                Some(String::from("Could not change the storage device.")),
+            )
+        }
+    };
+    if persist
+        && startup
+            .runtime_mut()
+            .save_settings_if_dirty(hbc_rs::platform::settings::save)
+            .is_err()
+    {
+        notice = Some(String::from("Could not save the new settings to NAND."));
+    }
+    if let Some(notice) = notice {
+        startup
+            .runtime_mut()
+            .show_notice_with_kind(&notice, hbc_rs::app::NoticeKind::Error);
+    }
+    true
 }
 
 #[cfg(target_arch = "powerpc")]
