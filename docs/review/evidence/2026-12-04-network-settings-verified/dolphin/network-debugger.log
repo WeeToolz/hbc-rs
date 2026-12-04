@@ -1,0 +1,14 @@
+Connect to already-running Dolphin HBC, not real Wii hardware.
+STATUS: transport=connected;client=present;cooperative=enabled;pause=running;authorization=disarmed;exception=disabled;execution=disabled;reset=normal;result=none
+PASS: read-only live GDB status
+Beginning explicit cooperative arm/pause/resume test.
+QUEUED: qHbcArm
+STATUS: transport=connected;client=present;cooperative=enabled;pause=running;authorization=armed;exception=disabled;execution=disabled;reset=normal;result=authorized
+PASS: authorization armed
+QUEUED: qHbcPause
+STATUS: transport=connected;client=present;cooperative=enabled;pause=paused;authorization=armed;exception=disabled;execution=disabled;reset=normal;result=paused
+PASS: pause accepted or safely rejected as busy
+QUEUED: qHbcResume
+STATUS: transport=connected;client=present;cooperative=enabled;pause=running;authorization=armed;exception=disabled;execution=disabled;reset=normal;result=resumed
+PASS: normal execution resumed
+PASS: cooperative test completed; client disconnected

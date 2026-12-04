@@ -1,5 +1,16 @@
 # Development results
 
+## Rust settings pages and network debugger — 2026-12-04
+
+The debug channel passed cooperative pause and resume over TCP 2828 in
+Dolphin. The debug build has 39,568 bytes of remaining Wiiload stack on the
+audited compressed-download path. A private installed-title run verified
+sort persistence, network keyboards, backed-up Save, Test connection, and
+recovery of both listeners after the scan error. It also opened all four
+HOME panels and returned to the browser. The focused scan results and Back
+control passed host tests. See the
+[settings and debugger evidence](docs/review/evidence/2026-12-04-network-settings-verified/README.md).
+
 ## WiiLoad filename width — 2026-12-04
 
 The transfer footer now fits the filename with the active label font and

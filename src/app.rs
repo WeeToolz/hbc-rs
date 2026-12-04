@@ -202,6 +202,8 @@ pub const ABOUT_MEMO_LINE_WIDTH: usize = 76;
 pub const ABOUT_MEMO_VISIBLE_LINES: usize = 20;
 pub const NETWORK_KEYBOARD_COLUMNS: usize = 10;
 pub const NETWORK_KEYBOARD_KEYS: usize = 47;
+pub const NETWORK_SCAN_ROWS: usize = 8;
+pub const NETWORK_SCAN_BACK: usize = NETWORK_SCAN_ROWS;
 const KEYBOARD_ALPHA: [&[u8; 10]; 4] = [b"1234567890", b"qwertyuiop", b"asdfghjkl;", b"zxcvbnm,./"];
 const KEYBOARD_SYMBOL: [&[u8; 10]; 4] =
     [b"!@#$%^&*()", b"`~[]{}<>?/", b"\\|:;\"'=-_+", b"~`#$%^&*()"];
@@ -835,7 +837,11 @@ impl AppController {
 
     pub fn set_scanned_networks(&mut self, networks: crate::network_config::ScannedNetworks) {
         self.scanned_networks = networks;
-        self.network_scan_focus = 0;
+        self.network_scan_focus = if self.scanned_networks.as_slice().is_empty() {
+            NETWORK_SCAN_BACK
+        } else {
+            0
+        };
         self.screen = Screen::NetworkScan;
     }
 
@@ -1294,7 +1300,8 @@ impl AppController {
                 }
             }
             (Screen::NetworkScan, PointerTarget::NetworkOption(index))
-                if index < self.scanned_networks.len && index < 8 =>
+                if index == NETWORK_SCAN_BACK
+                    || index < self.scanned_networks.len.min(NETWORK_SCAN_ROWS) =>
             {
                 self.network_scan_focus = index;
                 if pressed {
@@ -1645,21 +1652,38 @@ impl AppController {
     }
 
     fn handle_network_scan(&mut self, input: Input) -> Action {
+        let rows = self
+            .scanned_networks
+            .as_slice()
+            .len()
+            .min(NETWORK_SCAN_ROWS);
         match input {
-            Input::Back => {
+            Input::Back | Input::OpenOptions => {
                 self.screen = Screen::NetworkSettings;
                 Action::None
             }
             Input::Up => {
-                self.network_scan_focus = self.network_scan_focus.saturating_sub(1);
+                if rows != 0 {
+                    self.network_scan_focus = if self.network_scan_focus == NETWORK_SCAN_BACK {
+                        rows - 1
+                    } else {
+                        self.network_scan_focus.saturating_sub(1)
+                    };
+                }
                 Action::None
             }
             Input::Down => {
-                self.network_scan_focus = (self.network_scan_focus + 1)
-                    .min(self.scanned_networks.len.saturating_sub(1).min(7));
+                self.network_scan_focus = if self.network_scan_focus + 1 < rows {
+                    self.network_scan_focus + 1
+                } else {
+                    NETWORK_SCAN_BACK
+                };
                 Action::None
             }
             Input::Confirm => {
+                if self.network_scan_focus == NETWORK_SCAN_BACK {
+                    return self.handle_network_scan(Input::Back);
+                }
                 if let Some(network) = self
                     .scanned_networks
                     .as_slice()
@@ -2056,6 +2080,26 @@ mod tests {
         assert_eq!(controller.network_scan_focus, 1);
         controller.handle(Input::Left, &[]);
         assert_eq!(controller.network_scan_focus, 1);
+    }
+
+    #[test]
+    fn network_scan_back_is_reachable_with_or_without_results() {
+        let mut controller = AppController::new();
+        controller.set_scanned_networks(Default::default());
+        assert_eq!(controller.network_scan_focus(), NETWORK_SCAN_BACK);
+        controller.handle(Input::Confirm, &[]);
+        assert_eq!(controller.screen, Screen::NetworkSettings);
+
+        controller.set_scanned_networks(crate::network_config::ScannedNetworks {
+            len: 1,
+            ..Default::default()
+        });
+        controller.handle(Input::Down, &[]);
+        assert_eq!(controller.network_scan_focus(), NETWORK_SCAN_BACK);
+        controller.handle(Input::Up, &[]);
+        assert_eq!(controller.network_scan_focus(), 0);
+        controller.handle(Input::Back, &[]);
+        assert_eq!(controller.screen, Screen::NetworkSettings);
     }
 
     #[test]

@@ -14,6 +14,10 @@ Wii network stack. The worker polls both listeners. It closes the GDB listener
 before the Wiiload listener and the network stack. A GDB listener error is
 retained for read-only queries without stopping Wiiload.
 
+The installed-channel Dolphin check confirmed cooperative pause and resume
+and observed both listeners reopen after Wi-Fi Save, Test connection, and
+a scan error. See the [settings and debugger evidence](review/evidence/2026-12-04-network-settings-verified/README.md).
+
 The transport accepts one GDB client. It uses nonblocking socket operations,
 bounded 4 KiB packet buffers, and checks `$packet#checksum` frames. It supports
 `qHbcStatus`, `qHbcArm`, `qHbcPause`, and `qHbcResume`. It rejects unsupported
@@ -71,7 +75,8 @@ HBC transport. These tests do not upload to a Wii or qualify physical recovery.
 
 ## Worker stack budget
 
-All builds use a 96 KiB Wiiload worker stack, aligned to 32 bytes. The miniz
+Network debugger builds use a 128 KiB Wiiload worker stack. Other builds use
+96 KiB. Both stacks are aligned to 32 bytes. The miniz
 compressor stores a 65,792-byte state in its compressed-download call frame.
 The former 32 KiB stack was too small and produced invalid compressed frames.
 The 2026-11-25 PowerPC release binary has measured direct call paths of

@@ -1430,37 +1430,51 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
                                 }
                             };
                         ogc_system::report(format_args!("HBC: network save result: {save:?}\n"));
-                        match (save, restart) {
-                                (Ok(()), Ok(check)) => match hbc_rs::platform::network_config::load(startup.storage_prefix()) {
+                        let storage_error = match save {
+                            Ok(()) => {
+                                // Refresh the saved snapshot even if restarting the receiver failed.
+                                match hbc_rs::platform::network_config::load(
+                                    startup.storage_prefix(),
+                                ) {
                                     Ok(saved) => {
                                         startup.runtime_mut().set_network_config(saved);
-                                        network_check = Some(check);
-                                        startup.runtime_mut().show_notice_with_kind(
-                                            "Settings saved. Connecting to the network...",
-                                            hbc_rs::app::NoticeKind::Information,
-                                        );
+                                        None
                                     }
                                     Err(error) => {
                                         startup.runtime_mut().clear_network_config();
-                                        startup.runtime_mut().show_notice_with_kind(
-                                            &format!("Settings were saved, but the committed file could not be reloaded: {error:?}."),
-                                            hbc_rs::app::NoticeKind::Error,
-                                        );
+                                        Some(format!(
+                                            "Settings were saved, but the committed file could not be reloaded: {error:?}."
+                                        ))
                                     }
-                                },
-                                (Err(save_error), Ok(_)) => startup.runtime_mut().show_notice_with_kind(
-                                    &hbc_rs::platform::network_config::save_error_message(save_error),
-                                    hbc_rs::app::NoticeKind::Error,
-                                ),
-                                (Ok(()), Err(restart_error)) => startup.runtime_mut().show_notice_with_kind(
-                                    &format!("Settings were saved, but Wiiload could not restart: {restart_error:?}."),
-                                    hbc_rs::app::NoticeKind::Error,
-                                ),
-                                (Err(save_error), Err(restart_error)) => startup.runtime_mut().show_notice_with_kind(
-                                    &format!("{}. Wiiload restart also failed: {restart_error:?}.", hbc_rs::platform::network_config::save_error_message(save_error)),
-                                    hbc_rs::app::NoticeKind::Error,
-                                ),
+                                }
                             }
+                            Err(error) => {
+                                Some(hbc_rs::platform::network_config::save_error_message(error))
+                            }
+                        };
+                        let notice = match (storage_error, restart) {
+                            (None, Ok(check)) => {
+                                network_check = Some(check);
+                                None
+                            }
+                            (Some(error), Ok(_)) => Some(error),
+                            (None, Err(error)) => Some(format!(
+                                "Settings were saved, but Wiiload could not restart: {error:?}."
+                            )),
+                            (Some(storage), Err(restart)) => Some(format!(
+                                "{storage} Wiiload restart also failed: {restart:?}."
+                            )),
+                        };
+                        if let Some(error) = notice {
+                            startup
+                                .runtime_mut()
+                                .show_notice_with_kind(&error, hbc_rs::app::NoticeKind::Error);
+                        } else {
+                            startup.runtime_mut().show_notice_with_kind(
+                                "Settings saved. Connecting to the network...",
+                                hbc_rs::app::NoticeKind::Information,
+                            );
+                        }
                     }
                     (_, Err(error)) => startup.runtime_mut().show_notice_with_kind(
                         &format!("WiFi settings are invalid: {error:?}."),

@@ -462,6 +462,168 @@ def run_acceptance(args, result, profile, remote_fd, process, screenshot):
     }
 
 
+def run_network_settings(args, result, profile, screenshot):
+    """Drive Rust settings through the live network input and frame hit map."""
+    from types import SimpleNamespace
+    from xml.etree import ElementTree
+    from test_remote_input_dolphin import client
+
+    host = args.rust_settings_host
+    log_path = profile / 'Logs/dolphin.log'
+    viewport, _ = wait_for_events(log_path, lambda event: event['name'] == 'viewport',
+                                  args.startup_timeout, 'guest viewport')
+    shift = (int(viewport['width']) - 640) // 2
+
+    def send(button=None, pointer=None, release=False):
+        packet = client.make_packet(SimpleNamespace(
+            kind='logical', buttons=[button] if button else [], pointer=pointer,
+            mask=0, hold_ms=120, release=release, screenshot=False,
+            left_stick=[0, 0], right_stick=[0, 0], triggers=[0, 0], scroll=0,
+        ))
+        client.send_packet(host, 4299, packet)
+
+    def press(button, pointer=None, release=True):
+        send(button, pointer)
+        if release:
+            send(release=True)
+
+    def click(x, y, target, index, release=True):
+        before = len(parse_events(log_path.read_text(errors='replace')))
+        press('a', (x + shift, y), release)
+        wait_for_events(
+            log_path,
+            lambda event: event['name'] == 'pointer_press' and event.get('valid') == '1'
+            and event.get('target') == target and event.get('index') == str(index),
+            10, f'{target} {index}', after_count=before,
+        )
+
+    settings_xml = profile / 'Wii/title/00010001/4f484243/data/settings.xml'
+    for index, x, key, order, stored in [
+        (6, 320, 'date', DATE_ORDER, '1'),
+        (5, 180, 'name', NAME_ORDER, '0'),
+    ]:
+        before = len(parse_events(log_path.read_text(errors='replace')))
+        press('1')
+        click(x, 265, 'option', index)
+        click(180, 360, 'option', 9)
+        wait_for_events(
+            log_path,
+            lambda event: event['name'] == 'sort_changed' and event.get('key') == key
+            and _titles(event) == order,
+            10, f'{key} sort and visible order', after_count=before,
+        )
+        if ElementTree.parse(settings_xml).getroot().findtext('sort_order') != stored:
+            raise RuntimeError(f'{key} sort did not persist to the installed title settings')
+        screenshot(f'ui-{key}-sort')
+
+    press('1')
+    # Options starts the live device probe on its periodic storage tick.
+    time.sleep(1)
+    click(158, 115, 'option', 0)
+    click(300, 330, 'option', 8)
+    screenshot('ui-network-settings')
+    click(470, 122, 'network_option', 0)
+    click(69, 149, 'keyboard_key', 0)
+    screenshot('ui-network-name-keyboard')
+    click(550, 310, 'keyboard_key', 45)
+    click(470, 265, 'network_option', 2)
+    screenshot('ui-network-password-keyboard')
+    press('b')
+    click(515, 362, 'network_option', 5)
+    click(300, 330, 'option', 8)
+    screenshot('ui-network-settings-reopened')
+    click(420, 420, 'network_option', 7)
+    screenshot('ui-network-no-backup-confirmation')
+    press('b')
+
+    if args.verify_network_save:
+        config = profile / 'Wii/shared2/sys/net/02/config.dat'
+        previous = config.read_bytes()
+
+        def check_restart(x, index, stage, expected=()):
+            offset = log_path.stat().st_size
+            click(x, 362, 'network_option', index, release=False)
+            deadline = time.monotonic() + args.startup_timeout
+            while time.monotonic() < deadline:
+                with log_path.open('rb') as log:
+                    log.seek(offset)
+                    text = log.read().decode(errors='replace')
+                if all(message in text for message in expected) and (
+                    'Wiiload receiver state changed to Listening' in text
+                ):
+                    send(release=True)
+                    screenshot(stage)
+                    press('b')
+                    return
+                time.sleep(.1)
+            screenshot(f'{stage}-failed')
+            raise TimeoutError(f'{stage} did not reach the expected save and listener state')
+
+        check_restart(115, 3, 'ui-network-save', ('HBC: network save result: Ok(())',))
+        current_backup = settings_xml.with_name('netcur.dat')
+        if config.read_bytes() != previous or current_backup.read_bytes() != previous:
+            raise RuntimeError('Unedited Wi-Fi profile or its current backup changed on Save')
+        check_restart(315, 4, 'ui-network-test-connection')
+        result['network_save'] = {'success': True, 'current_backup_verified': True,
+                                  'input_profile_unchanged': True, 'receiver_restarted_twice': True}
+
+    before = len(parse_events(log_path.read_text(errors='replace')))
+    click(120, 420, 'network_option', 6, release=False)
+    scan, _ = wait_for_events(
+        log_path,
+        lambda event: event['name'] == 'network_scan_complete',
+        args.startup_timeout, 'completed network scan operation', after_count=before,
+    )
+    if scan.get('status') != 'error' or scan.get('restart') != 'ok' or scan.get('ui') != 'notice':
+        raise RuntimeError(f'Expected the unsupported Dolphin wireless driver notice: {scan}')
+    recovery, _ = wait_for_events(
+        log_path,
+        lambda event: event['name'] == 'network_scan_receiver_recovery'
+        and event.get('state') == 'Listening',
+        args.startup_timeout, 'Wiiload listener after scan', after_count=before,
+    )
+    send(release=True)
+    screenshot('ui-network-scan-error')
+
+    for _ in range(3):
+        press('b')
+    before = len(parse_events(log_path.read_text(errors='replace')))
+    press('home')
+    wait_for_events(log_path, lambda event: event['name'] == 'home_overlay' and event.get('open') == '1',
+                    10, 'HOME opened from the browser', after_count=before)
+    time.sleep(.3)
+
+    def panel(*moves, name):
+        for button in moves:
+            press(button)
+        press('a')
+        time.sleep(.3)
+        screenshot(name)
+
+    panel(name='ui-home-exit')
+    press('b')
+    time.sleep(.3)
+    panel('left', 'left', name='ui-home-dev')
+    press('b')
+    time.sleep(.3)
+    panel('right', name='ui-home-hbc')
+    press('b')
+    time.sleep(.3)
+    panel('right', 'right', 'right', name='ui-home-wiimote')
+    press('home')
+    wait_for_events(log_path, lambda event: event['name'] == 'home_overlay' and event.get('open') == '0',
+                    10, 'HOME closed to the browser', after_count=before)
+    screenshot('ui-home-browser-restored')
+
+    result['settings_acceptance'] = {
+        'name_order': NAME_ORDER, 'date_order': DATE_ORDER, 'ssid_keyboard': True,
+        'password_keyboard': True, 'reopened_after_back': True,
+        'sort_persisted': True,
+        'no_backup_confirmation_cancelled': True, 'home_pages_captured': ['Exit', 'DEV', 'HBC', 'WiiMote'],
+        'scan_result': scan, 'receiver_recovery': recovery,
+    }
+
+
 def configure_profile(profile, config_path, sd_image=None):
     """Enable one emulated Remote and bind it to a private Dolphin Pipe."""
     settings = configparser.ConfigParser(interpolation=None)

@@ -266,9 +266,13 @@ pub fn reborn_transfer_line(
     })
 }
 
-/// miniz's compressor embeds a 64 KiB code buffer in its local state. Keep
-/// enough room for it, nested calls, and interrupt frames on the worker stack.
-pub const WIILOAD_WORKER_STACK_BYTES: usize = 96 * 1024;
+/// The worker keeps miniz's 64 KiB compressor state on its stack. The network
+/// debugger shares this worker and adds packet buffers to its call frame.
+pub const WIILOAD_WORKER_STACK_BYTES: usize = if cfg!(feature = "debugger-network") {
+    128 * 1024
+} else {
+    96 * 1024
+};
 const _: () = assert!(
     WIILOAD_WORKER_STACK_BYTES
         >= 2 * core::mem::size_of::<miniz_oxide::inflate::core::DecompressorOxide>() + 8 * 1024

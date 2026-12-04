@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import wave
@@ -22,7 +23,8 @@ from dolphin_test_support import (
 from dolphin_capture_config import configure_capture_profile
 from test_channel_wad_dolphin import capture_screenshot
 from test_hbc_ui_dolphin import (
-    RemotePipe, configure_profile, make_sd_fixture, parse_events, set_initial_sort, wait_for_events,
+    RemotePipe, configure_profile, make_sd_fixture, parse_events, run_network_settings,
+    set_initial_sort, wait_for_events,
 )
 
 from test_remote_input_dolphin import (
@@ -117,6 +119,10 @@ def main():
                         help='Capture HOME through the local Dolphin guest HBCP service')
     parser.add_argument('--transfer-host', help='Local address for the Dolphin HBCF transfer captures')
     parser.add_argument('--transfer-theme', type=Path, help='Theme ZIP for the transfer captures')
+    parser.add_argument('--rust-settings-host', help='Check Rust settings and the guest network debugger')
+    parser.add_argument('--verify-network-save', action='store_true',
+                        help='Also save and test an already valid Wi-Fi profile in the private NAND')
+    parser.add_argument('--startup-timeout', type=float, default=60)
     parser.add_argument('--verify-app-entry', action='store_true',
                         help='Check that execution reaches the selected DOL entry with its loaded bytes')
     parser.add_argument('--startup-runtime-entry', type=lambda value: int(value, 0),
@@ -148,6 +154,19 @@ def main():
         parser.error('--home-pointer requires the standalone HOME check')
     if args.transfer_theme and not args.transfer_host:
         parser.error('--transfer-theme requires --transfer-host')
+    if args.verify_network_save and not args.rust_settings_host:
+        parser.error('--verify-network-save requires --rust-settings-host')
+    if args.rust_settings_host:
+        if args.app_dir or args.home_overlay or args.controller_dashboard or args.transfer_host:
+            parser.error('--rust-settings-host requires standalone Rust HBC')
+        if args.image.suffix.lower() != '.wad':
+            parser.error('--rust-settings-host requires a Rust HBC debug WAD for NAND settings')
+        addresses = subprocess.check_output(['/sbin/ifconfig'], text=True)
+        if f'inet {args.rust_settings_host} ' not in addresses:
+            parser.error('--rust-settings-host must be an address assigned to this Mac')
+        with socket.socket() as port_check:
+            port_check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            port_check.bind((args.rust_settings_host, 2828))
     if args.transfer_host:
         if args.app_dir or args.home_overlay or args.controller_dashboard:
             parser.error('the transfer check requires standalone HBC')
@@ -240,7 +259,7 @@ def main():
                 f'[Core]\nWiiSDCard=False\nMMU={args.mmu}\n[Interface]\nConfirmStop=False\n'
                 'UsePanicHandlers=False\n[Input]\nBackgroundInput=True\n'
                 '[General]\nHotkeysRequireFocus=False\n')
-            if args.home_overlay:
+            if args.home_overlay or args.rust_settings_host:
                 configure_capture_profile(profile)
             if app_dir is None:
                 result['fixture'] = make_sd_fixture(profile)
@@ -363,6 +382,19 @@ def main():
                     return path
 
                 time.sleep(10)
+                if args.rust_settings_host:
+                    debugger_log = args.output / 'network-debugger.log'
+                    with debugger_log.open('w') as output:
+                        subprocess.run([
+                            sys.executable,
+                            str(Path(__file__).with_name('test_network_gdb_dolphin.py')),
+                            '--host', args.rust_settings_host, '--cooperative',
+                        ], stdout=output, stderr=subprocess.STDOUT, check=True)
+                    if 'PASS: normal execution resumed' not in debugger_log.read_text():
+                        raise RuntimeError('HBC did not complete a network debugger pause and resume')
+                    run_network_settings(args, result, profile, capture)
+                    result['capture_complete'] = True
+                    return
                 if args.transfer_host:
                     result['transfer'] = capture_transfer_styles(
                         args.transfer_host, args.transfer_theme, capture)

@@ -1,0 +1,67 @@
+{
+  "stack_bytes": 131072,
+  "alignment": 32,
+  "paths": {
+    "compressed_upload": {
+      "direct_call_lower_bound_bytes": 27312,
+      "remaining_bytes": 103760,
+      "required_margin_bytes": 16384,
+      "frames": [
+        {
+          "function": "hbc_rs::platform::wiiload::worker",
+          "bytes": 25344
+        },
+        {
+          "function": "hbc_rs::platform::wiiload::handle_devfile",
+          "bytes": 128
+        },
+        {
+          "function": "hbc_rs::platform::wiiload::devfile_put",
+          "bytes": 240
+        },
+        {
+          "function": "hbc_rs::wiiload::decode_zlib_stream::<(), hbc_rs::platform::wiiload::devfile_put::{closure#1}::{closure#1}>",
+          "bytes": 1136
+        },
+        {
+          "function": "miniz_oxide::inflate::core::decompress",
+          "bytes": 240
+        },
+        {
+          "function": "miniz_oxide::inflate::core::init_tree",
+          "bytes": 224
+        }
+      ],
+      "success": true
+    },
+    "compressed_download": {
+      "direct_call_lower_bound_bytes": 91504,
+      "remaining_bytes": 39568,
+      "required_margin_bytes": 16384,
+      "frames": [
+        {
+          "function": "hbc_rs::platform::wiiload::worker",
+          "bytes": 25344
+        },
+        {
+          "function": "hbc_rs::platform::wiiload::handle_devfile",
+          "bytes": 128
+        },
+        {
+          "function": "hbc_rs::platform::wiiload::devfile_get",
+          "bytes": 224
+        },
+        {
+          "function": "miniz_oxide::deflate::compress_to_vec_zlib",
+          "bytes": 16
+        },
+        {
+          "function": "miniz_oxide::deflate::compress_to_vec_inner",
+          "bytes": 65792
+        }
+      ],
+      "success": true
+    }
+  },
+  "success": true
+}

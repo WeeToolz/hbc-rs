@@ -1873,14 +1873,22 @@ pub fn browser_frame_with_language(
         } else if controller.screen == Screen::NetworkScan {
             frame.set_text_style(theme_text_style(theme, "dlgtitle", text_color));
             frame.text(235.0, 60.0, tr("Choose a network"), 1.0, text_color, 32);
-            for (index, network) in controller.scanned_networks().iter().take(8).enumerate() {
+            for (index, network) in controller
+                .scanned_networks()
+                .iter()
+                .take(crate::app::NETWORK_SCAN_ROWS)
+                .enumerate()
+            {
                 let y = 104.0 + index as f32 * 32.0;
+                let bounds = rect(84, y as i32 - 4, 472, 28);
+                if controller.network_scan_focus() == index {
+                    frame.fill(bounds, ROW);
+                }
                 let ssid =
                     core::str::from_utf8(network.name_bytes()).unwrap_or("(unsupported SSID)");
                 frame.text(92.0, y, ssid, 0.9, text_color, 28);
                 frame.text(352.0, y, network.security.label(), 0.8, MUTED, 18);
                 frame.text(494.0, y, network.signal_label(), 0.75, MUTED, 10);
-                let bounds = rect(84, y as i32 - 10, 472, 28);
                 frame.hit_target(PointerTarget::NetworkOption(index), bounds);
             }
             if controller.scanned_networks().is_empty() {
@@ -1893,13 +1901,18 @@ pub fn browser_frame_with_language(
                     48,
                 );
             }
-            frame.text(
-                112.0,
-                374.0,
-                tr("Confirm: select  Back: return"),
-                0.9,
-                MUTED,
-                44,
+            frame.text(112.0, 374.0, tr("Confirm: select"), 0.9, MUTED, 44);
+            let bounds = frame.button_with_geometry(
+                rect(412, 354, 144, 38),
+                360.0,
+                ButtonSize::Small,
+                controller.network_scan_focus() == crate::app::NETWORK_SCAN_BACK,
+                tr("Back"),
+                text_color,
+            );
+            frame.hit_target(
+                PointerTarget::NetworkOption(crate::app::NETWORK_SCAN_BACK),
+                bounds,
             );
         } else if controller.screen == Screen::NetworkKeyboard {
             let extra_width = f32::from(logical_width - LOGICAL_WIDTH);
@@ -3594,8 +3607,28 @@ mod tests {
             .iter()
             .find(|run| run.value.contains("Confirm: select"))
             .unwrap();
-        assert_eq!(help.value, "Confirm: select  Back: return");
+        assert_eq!(help.value, "Confirm: select");
         assert!(!help.value.contains("B:"));
+    }
+
+    #[test]
+    fn network_scan_draws_the_focused_row_and_pointer_back() {
+        use crate::app::{Input, NETWORK_SCAN_BACK};
+        let mut controller = AppController::new();
+        controller.set_scanned_networks(crate::network_config::ScannedNetworks {
+            len: 2,
+            ..Default::default()
+        });
+        controller.handle(Input::Down, &[]);
+        let frame = browser_frame(&controller, &[]);
+        assert!(frame.fills.contains(&FillRect {
+            bounds: rect(84, 132, 472, 28),
+            color: ROW,
+        }));
+        let back = Some(PointerTarget::NetworkOption(NETWORK_SCAN_BACK));
+        assert_eq!(frame.hit_test(484.0, 372.0), back);
+        controller.handle_pointer(back, true, &[]);
+        assert_eq!(controller.screen, Screen::NetworkSettings);
     }
 
     #[test]

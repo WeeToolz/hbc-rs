@@ -1,0 +1,139 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/dist/hbc-network-settings/debug-channel-128k/hbc-rs-debug-OHBC.wad",
+  "sha256": "35e02b3536acab31a0f1987666bb90757845063dd5f1d4ef504134ae52e9f656",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "ui-date-sort",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013802-29813758568875.png"
+    },
+    {
+      "name": "ui-name-sort",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013803-29815097622083.png"
+    },
+    {
+      "name": "ui-network-settings",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013805-29817147061791.png"
+    },
+    {
+      "name": "ui-network-name-keyboard",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013806-29818145375500.png"
+    },
+    {
+      "name": "ui-network-password-keyboard",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013807-29819139263750.png"
+    },
+    {
+      "name": "ui-network-settings-reopened",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013809-29820285835333.png"
+    },
+    {
+      "name": "ui-network-no-backup-confirmation",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013809-29821156784375.png"
+    },
+    {
+      "name": "ui-network-scan-error",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013811-29822347876750.png"
+    },
+    {
+      "name": "ui-home-exit",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013813-29824338865208.png"
+    },
+    {
+      "name": "ui-home-dev",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013814-29826210664291.png"
+    },
+    {
+      "name": "ui-home-hbc",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013816-29828038418458.png"
+    },
+    {
+      "name": "ui-home-wiimote",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013818-29830068320041.png"
+    },
+    {
+      "name": "ui-home-browser-restored",
+      "screenshot": "docs/review/evidence/2026-12-04-network-settings-verified/dolphin/dolphin-20261204-013819-29831274346875.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ]
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-sezq1vw2",
+    "-e",
+    "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/dist/hbc-network-settings/debug-channel-128k/hbc-rs-debug-OHBC.wad",
+    "-C",
+    "SYSCONF.IPL.AR=False",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "settings_acceptance": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "ssid_keyboard": true,
+    "password_keyboard": true,
+    "reopened_after_back": true,
+    "sort_persisted": true,
+    "no_backup_confirmation_cancelled": true,
+    "home_pages_captured": [
+      "Exit",
+      "DEV",
+      "HBC",
+      "WiiMote"
+    ],
+    "scan_result": {
+      "name": "network_scan_complete",
+      "status": "error",
+      "restart": "ok",
+      "ui": "notice"
+    },
+    "receiver_recovery": {
+      "name": "network_scan_receiver_recovery",
+      "state": "Listening"
+    }
+  },
+  "dolphin_exit_code": 0
+}
