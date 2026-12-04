@@ -1,0 +1,170 @@
+[
+  {
+    "sequence": 1,
+    "stage": "STARTUP CHECKPOINT BEFORE SETTINGS",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0001",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0001/framebuffer.png"
+  },
+  {
+    "sequence": 2,
+    "stage": "CONF READY",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0002",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0002/framebuffer.png"
+  },
+  {
+    "sequence": 3,
+    "stage": "GX 2D READY",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0003",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0003/framebuffer.png"
+  },
+  {
+    "sequence": 4,
+    "stage": "NAND SETTINGS READY",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0004",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0004/framebuffer.png"
+  },
+  {
+    "sequence": 5,
+    "stage": "THEME TEXTURES READY",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0005",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0005/framebuffer.png"
+  },
+  {
+    "sequence": 6,
+    "stage": "STORAGE WORKER START",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0006",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0006/framebuffer.png"
+  },
+  {
+    "sequence": 7,
+    "stage": "NETWORK WORKER START",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0007",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0007/framebuffer.png"
+  },
+  {
+    "sequence": 8,
+    "stage": "PAD SCAN DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0008",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0008/framebuffer.png"
+  },
+  {
+    "sequence": 9,
+    "stage": "WPAD SCAN DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0009",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0009/framebuffer.png"
+  },
+  {
+    "sequence": 10,
+    "stage": "GX XFB HAS IMAGE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0010",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0010/framebuffer.png"
+  },
+  {
+    "sequence": 11,
+    "stage": "FIRST HBC FRAME DISPLAYED",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0011",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0011/framebuffer.png"
+  },
+  {
+    "sequence": 12,
+    "stage": "RUNTIME LOOP ENTER",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0012",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0012/framebuffer.png"
+  },
+  {
+    "sequence": 13,
+    "stage": "STORAGE RESULT POLL DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0013",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0013/framebuffer.png"
+  },
+  {
+    "sequence": 14,
+    "stage": "DEVICE AVAILABILITY POLL DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0014",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0014/framebuffer.png"
+  },
+  {
+    "sequence": 15,
+    "stage": "WIILOAD STATUS POLL DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0015",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0015/framebuffer.png"
+  },
+  {
+    "sequence": 16,
+    "stage": "RUNTIME INPUT SCAN DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0016",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0016/framebuffer.png"
+  },
+  {
+    "sequence": 17,
+    "stage": "RUNTIME INPUT UPDATE DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0017",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0017/framebuffer.png"
+  },
+  {
+    "sequence": 18,
+    "stage": "RUNTIME GX DRAW DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0018",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0018/framebuffer.png"
+  },
+  {
+    "sequence": 19,
+    "stage": "PRESENT GX WAIT START",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0019",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0019/framebuffer.png"
+  },
+  {
+    "sequence": 20,
+    "stage": "PRESENT GX WAIT DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0020",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0020/framebuffer.png"
+  },
+  {
+    "sequence": 21,
+    "stage": "PRESENT VI WAIT START",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0021",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0021/framebuffer.png"
+  },
+  {
+    "sequence": 22,
+    "stage": "PRESENT VI WAIT DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0022",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0022/framebuffer.png"
+  },
+  {
+    "sequence": 23,
+    "stage": "PRESENT XFB COPY START",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0023",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0023/framebuffer.png"
+  },
+  {
+    "sequence": 24,
+    "stage": "PRESENT XFB COPY DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0024",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0024/framebuffer.png"
+  },
+  {
+    "sequence": 25,
+    "stage": "RUNTIME GX PRESENT DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0025",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0025/framebuffer.png"
+  },
+  {
+    "sequence": 26,
+    "stage": "RUNTIME VI RETRACE DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0026",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0026/framebuffer.png"
+  },
+  {
+    "sequence": 27,
+    "stage": "RUNTIME WORKER SLICE DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0027",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0027/framebuffer.png"
+  },
+  {
+    "sequence": 28,
+    "stage": "RUNTIME REPORT SAMPLE DONE",
+    "directory": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0028",
+    "framebuffer_png": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/report/checkpoints/0028/framebuffer.png"
+  }
+]

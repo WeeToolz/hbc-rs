@@ -147,7 +147,9 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     #[cfg(all(feature = "startup-diagnostics", not(feature = "startup-conf-first")))]
     {
         hbc_rs::platform::diagnostics::begin_reporting();
-        if hbc_rs::platform::diagnostics::startup_checkpoint() == Some(false) {
+        if hbc_rs::platform::diagnostics::startup_checkpoint("STARTUP CHECKPOINT BEFORE SETTINGS")
+            == Some(false)
+        {
             hbc_rs::platform::diagnostics::mark("STARTUP CHECKPOINT SEND FAILED");
         }
     }
@@ -163,7 +165,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *mut *mut u8) -> i32 {
     {
         hbc_rs::platform::diagnostics::local_marker("CONF RETURNED LOCAL");
         hbc_rs::platform::diagnostics::begin_reporting();
-        hbc_rs::platform::diagnostics::startup_checkpoint();
+        hbc_rs::platform::diagnostics::startup_checkpoint("STARTUP CHECKPOINT AFTER SETTINGS");
     }
     #[cfg(feature = "startup-diagnostics")]
     hbc_rs::platform::diagnostics::mark("CONF READY");

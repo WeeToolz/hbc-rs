@@ -1,0 +1,58 @@
+{
+  "image": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/dist/hbc-conf-trace-2026-12-04/hbc-rs.dol",
+  "sha256": "47455e81da985ebdac05253d350230a254a8bbbd65b94257ca9f44f78a562ddf",
+  "elf": "/Volumes/SSD/WiiDev/WeeToolz/hbc-rs/dist/hbc-conf-trace-2026-12-04/hbc-rs.elf",
+  "elf_sha256": "1fb083019fb52f7c3f90bc59278aef3394f3c16a468f42bf191ec58866db097a",
+  "arguments": [
+    "--report=192.168.1.52:4298",
+    "--run-id=1796354622-935229000",
+    "--build-id=47455e81da985ebdac05253d350230a254a8bbbd65b94257ca9f44f78a562ddf",
+    "--warmup-frames=30",
+    "--sample-frames=120",
+    "--recovery-reset-ms=60000",
+    "--restart-after-probe"
+  ],
+  "success": true,
+  "conf_calls": [
+    {
+      "stop": "T0540:8014cfe0;01:817f1550;",
+      "return_stop": "T0540:8000b8ac;01:817f1550;",
+      "return_address": "0x8000b8ac",
+      "status": 0,
+      "state_before": "00",
+      "state_after": "01"
+    }
+  ],
+  "reference_sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/WeeToolz/tmp/hbc-conf-wiiload-nx2lmqod",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False",
+    "-C",
+    "SYSCONF.IPL.AR=False"
+  ],
+  "initial_stop": "T0f40:80004000;01:8004d4bc;",
+  "reference_version": "1.10.7",
+  "transmitted_compressed_bytes": 1468213,
+  "entry_stop": "T0540:80004000;01:81684ce0;",
+  "conf_address": "0x8014cfe0",
+  "main_address": "0x8000b3f8",
+  "pre_main_state": {
+    "called": "00",
+    "completed": "00",
+    "result": 0,
+    "failed_stage": 0,
+    "conf_state_first_byte": "00"
+  },
+  "browser_screenshot": "docs/review/evidence/2026-12-04-conf-report-debug-original-r3/dolphin-20261203-224654-19545668043750.png",
+  "dolphin_exit": 0,
+  "receiver_exit": -15
+}

@@ -871,12 +871,12 @@ mod wii {
 
     /// Send a snapshot before synchronous application startup can freeze.
     /// This reports no runtime pass/fail result and does not request a reset.
-    pub fn startup_checkpoint() -> Option<bool> {
+    pub fn startup_checkpoint(label: &str) -> Option<bool> {
         if !REPORT_READY.load(Ordering::Acquire) {
             return None;
         }
-        show("STARTUP CHECKPOINT BEFORE SETTINGS", false);
-        send_progress("STARTUP CHECKPOINT BEFORE SETTINGS");
+        show(label, false);
+        send_progress(label);
         let sent = send_report_kind(false, true);
         CAPTURE_FAILED.store(!sent, Ordering::Release);
         Some(sent)
@@ -1225,7 +1225,8 @@ pub fn mark_fp_value(msr: u32, enabled: &'static str, disabled: &'static str) {
 #[cfg(target_arch = "powerpc")]
 pub use wii::{
     arm_recovery, begin_reporting, begin_runtime_trace, complete, event, fail, hold, initialize,
-    local_marker, mark, recover, runtime_stage, sample_frame, set_gx_framebuffer_info, startup_checkpoint,
+    local_marker, mark, recover, runtime_stage, sample_frame, set_gx_framebuffer_info,
+    startup_checkpoint,
 };
 
 #[cfg(all(target_arch = "powerpc", feature = "recovery-validation"))]
