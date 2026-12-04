@@ -490,7 +490,10 @@ def main():
                     log = profile / 'Logs/dolphin.log'
                     capture('browser-before-home')
                     remote.send('PRESS Z')
-                    for key in ('START', 'D_RIGHT', 'D_RIGHT', 'A', 'D_UP', 'A'):
+                    for key in ('START', 'D_RIGHT', 'D_RIGHT', 'A'):
+                        remote.button(key)
+                    capture('controllers-grid')
+                    for key in ('D_UP', 'A'):
                         remote.button(key)
                     capture('speaker-test-open')
                     after_count = 0

@@ -1,0 +1,115 @@
+{
+  "image": "/Volumes/SSD/WiiDev/tmp/hbc-controllers-ui-final.dol",
+  "sha256": "7afb33ae47f3086e82b0654c28840796d65cd060e5c4c24a6933f83992139c48",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "requires screenshot review",
+  "stages": [
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-cards-final/dolphin-20261204-153506-80037349699625.png"
+    },
+    {
+      "name": "controllers-grid",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-cards-final/dolphin-20261204-153508-80039949328500.png"
+    },
+    {
+      "name": "speaker-test-open",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-cards-final/dolphin-20261204-153510-80041550906916.png"
+    },
+    {
+      "name": "speaker-test-complete",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-cards-final/dolphin-20261204-153516-80047739062208.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-cards-final/dolphin-20261204-153517-80048925175250.png"
+    }
+  ],
+  "fixture": {
+    "name_order": [
+      "Amber",
+      "Birch",
+      "Cedar"
+    ],
+    "date_order": [
+      "Cedar",
+      "Birch",
+      "Amber"
+    ],
+    "apps": [
+      {
+        "directory": "cedar",
+        "title": "Cedar",
+        "release_date": "20250304120000"
+      },
+      {
+        "directory": "amber",
+        "title": "Amber",
+        "release_date": "20240102120000"
+      },
+      {
+        "directory": "birch",
+        "title": "Birch",
+        "release_date": "20241203120000"
+      }
+    ],
+    "speaker_wav_sha256": "831fc0905e437dcaf1cd170d88600343c20f59092ab5aa28839242f6516fec8c"
+  },
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-h5r6sfjn",
+    "-e",
+    "/Volumes/SSD/WiiDev/tmp/hbc-controllers-ui-final.dol",
+    "-C",
+    "SYSCONF.IPL.AR=False"
+  ],
+  "load_focus_left": false,
+  "speaker_input": "Wii Remote",
+  "speaker_submissions": [
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "adpcm",
+      "submitted": "1"
+    },
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "pcm",
+      "submitted": "1"
+    },
+    {
+      "name": "speaker_test",
+      "channel": "0",
+      "mode": "wav",
+      "submitted": "1"
+    }
+  ],
+  "speaker_transfers": [
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "adpcm"
+    },
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "pcm"
+    },
+    {
+      "name": "speaker_stream",
+      "complete": "1",
+      "mode": "wav"
+    }
+  ],
+  "home_close": {
+    "name": "home_overlay",
+    "open": "0"
+  },
+  "dolphin_exit_code": 0
+}

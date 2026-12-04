@@ -18,11 +18,16 @@ Reference: HBC Reborn `b6d3535c8d98a2ec9aad5c66926db688ca6c0595`,
   plus Settings. More contains status, rumble, speaker, test, calibration,
   and disconnect controls. Settings contains pairing, reconnect, sensor bar,
   IR sensitivity, auto power-off, rumble, and sideways mode.
-- Rust's renamed tab has Find remotes, Disconnect remotes, and remote speaker
-  test entries in a two-column panel. Find opens the roster in a panel over the
+- Rust's renamed tab shows four Wii Remote cards in a two-column panel, with
+  connection state and speaker test entries. Find controllers and Disconnect
+  remotes remain below the cards. Find opens the roster in a panel over the
   HOME backdrop. The roster manages four player slots, wired and wireless
   controllers, joining, release, and search status. These panels do not yet
   contain all of Reborn's actions and settings.
+- The [4:3 Dolphin capture](evidence/2026-12-04-controllers-cards-final/README.md)
+  checks the card layout and the existing speaker test path. The cards do not
+  yet provide Reborn's Find and More actions or battery status, and the full
+  Settings page remains open.
 - The dashboard no longer claims the native or USB GameCube Z + Start chord.
   Host tests cover both the dashboard guard and the HOME input mapping. Physical
   GameCube and USB adapter behavior remains unverified.

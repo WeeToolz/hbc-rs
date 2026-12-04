@@ -46,6 +46,7 @@ pub enum FrameAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChromeKind {
     Panel,
+    Card { connected: bool },
     Button { focused: bool },
 }
 
@@ -566,9 +567,9 @@ impl AppHomeOverlay {
 
     fn controllers_button(index: usize) -> (usize, usize) {
         if index < 2 {
-            (10 + index * 195, 152)
+            (10 + index * 195, 190)
         } else {
-            (10 + (index - 2) % 2 * 195, 44 + (index - 2) / 2 * 48)
+            (18 + (index - 2) % 2 * 195, 66 + (index - 2) / 2 * 82)
         }
     }
 
@@ -728,21 +729,39 @@ impl AppHomeOverlay {
             );
         }
         if let Some((x, y)) = self.hbc_panel_origin(width, height) {
-            text.draw_text(
-                if self.page == Page::WiiMote {
-                    "Controllers"
-                } else {
-                    "The Homebrew Channel"
-                },
-                x + 10,
-                y + 8,
-                false,
-            );
+            if self.page != Page::WiiMote {
+                text.draw_text("The Homebrew Channel", x + 10, y + 8, false);
+            }
+            if self.page == Page::WiiMote {
+                for (index, connected) in self.remotes.iter().enumerate() {
+                    let cx = x + 18 + index % 2 * 195;
+                    let cy = y + 42 + index / 2 * 82;
+                    text.draw_text(
+                        if *connected {
+                            "Wii Remote"
+                        } else {
+                            "Not connected"
+                        },
+                        cx,
+                        cy,
+                        false,
+                    );
+                }
+            }
             for index in 0..self.count() {
                 let (bx, by) = self.panel_button(index);
                 text.draw_centered_text(
-                    self.item_label(index),
-                    x + bx + 92,
+                    if self.page == Page::WiiMote && index >= 2 {
+                        "Test"
+                    } else {
+                        self.item_label(index)
+                    },
+                    x + bx
+                        + if self.page == Page::WiiMote && index >= 2 {
+                            84
+                        } else {
+                            92
+                        },
                     y + by + 7,
                     index == self.selected && self.enabled(index),
                 );
@@ -866,6 +885,18 @@ impl AppHomeOverlay {
                 color: [16, 22, 35, 255],
                 kind: ChromeKind::Panel,
             });
+            if self.page == Page::WiiMote {
+                for (index, connected) in self.remotes.iter().copied().enumerate() {
+                    visit(RectSpec {
+                        x: x + 10 + index % 2 * 195,
+                        y: y + 22 + index / 2 * 82,
+                        width: 185,
+                        height: 76,
+                        color: [0, 0, 0, if connected { 160 } else { 90 }],
+                        kind: ChromeKind::Card { connected },
+                    });
+                }
+            }
             for index in 0..self.count() {
                 let (bx, by) = self.panel_button(index);
                 let focused = self.selected == index && self.enabled(index);
@@ -879,7 +910,11 @@ impl AppHomeOverlay {
                 visit(RectSpec {
                     x: x + bx,
                     y: y + by,
-                    width: 185,
+                    width: if self.page == Page::WiiMote && index >= 2 {
+                        169
+                    } else {
+                        185
+                    },
                     height: 30,
                     color: [shade, shade, shade, 255],
                     kind: ChromeKind::Button { focused },
@@ -945,6 +980,32 @@ fn rectangle(
 #[cfg(test)]
 mod tests {
     #[test]
+    fn controllers_draw_four_cards_with_connection_state() {
+        let mut ui = AppHomeOverlay::default();
+        ui.configure_hbc(false);
+        ui.set_remotes([true, false, true, false]);
+        open(&mut ui);
+        for key in [Key::Right, Key::Right, Key::Confirm] {
+            ui.tick(Some(key), false).unwrap();
+        }
+        let mut cards = Vec::new();
+        ui.visit_rects(640, 480, |item| {
+            if let ChromeKind::Card { connected } = item.kind {
+                cards.push((item.x, item.y, connected));
+            }
+        })
+        .unwrap();
+        assert_eq!(
+            cards,
+            [
+                (30, 162, true),
+                (225, 162, false),
+                (30, 244, true),
+                (225, 244, false)
+            ]
+        );
+    }
+    #[test]
     fn controllers_panel_uses_two_columns_and_keeps_disconnected_tests_disabled() {
         let mut ui = AppHomeOverlay::default();
         ui.configure_hbc(false);
@@ -953,10 +1014,10 @@ mod tests {
         ui.tick(Some(Key::Right), false).unwrap();
         ui.tick(Some(Key::Confirm), false).unwrap();
         assert_eq!(ui.page(), Page::WiiMote);
-        assert_eq!(AppHomeOverlay::controllers_button(2), (10, 44));
-        assert_eq!(AppHomeOverlay::controllers_button(3), (205, 44));
-        assert_eq!(AppHomeOverlay::controllers_button(4), (10, 92));
-        assert_eq!(AppHomeOverlay::controllers_button(5), (205, 92));
+        assert_eq!(AppHomeOverlay::controllers_button(2), (18, 66));
+        assert_eq!(AppHomeOverlay::controllers_button(3), (213, 66));
+        assert_eq!(AppHomeOverlay::controllers_button(4), (18, 148));
+        assert_eq!(AppHomeOverlay::controllers_button(5), (213, 148));
         assert!(!ui.item_enabled(2));
         assert_eq!(ui.item_label(2), "Remote 1: Not connected");
         ui.set_remotes([true, false, false, false]);
@@ -964,7 +1025,7 @@ mod tests {
         assert_eq!(ui.item_label(2), "Test Wii Remote 1");
         assert!(!ui.item_enabled(3));
         let (x, y) = ui.hbc_panel_origin(640, 480).unwrap();
-        assert!(ui.focus_hbc_button(640, 480, (x + 20) as i16, (y + 50) as i16));
+        assert!(ui.focus_hbc_button(640, 480, (x + 20) as i16, (y + 70) as i16));
         assert_eq!(ui.selected(), 2);
         ui.tick(Some(Key::Down), false).unwrap();
         assert_eq!(ui.selected(), 0);

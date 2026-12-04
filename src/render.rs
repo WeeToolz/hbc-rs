@@ -574,6 +574,65 @@ pub fn home_overlay_animated_frame(
                         ],
                     );
                 }
+                ChromeKind::Card { connected } => {
+                    draw_buttons(&mut frame, &mut buttons);
+                    let alpha = if connected { 160 } else { 90 };
+                    let edge = Color::rgb(28, 58, 76);
+                    frame.fill(
+                        rect(bounds.x + 6.0, bounds.y, bounds.width - 12.0, 1.0),
+                        edge,
+                    );
+                    frame.fill(
+                        rect(
+                            bounds.x + 6.0,
+                            bounds.bottom() - 1.0,
+                            bounds.width - 12.0,
+                            1.0,
+                        ),
+                        edge,
+                    );
+                    frame.fill(
+                        rect(bounds.x, bounds.y + 6.0, 1.0, bounds.height - 12.0),
+                        edge,
+                    );
+                    frame.fill(
+                        rect(
+                            bounds.right() - 1.0,
+                            bounds.y + 6.0,
+                            1.0,
+                            bounds.height - 12.0,
+                        ),
+                        edge,
+                    );
+                    draw_home_gradient(
+                        &mut frame,
+                        rect(
+                            bounds.x + 1.0,
+                            bounds.y + 1.0,
+                            bounds.width - 2.0,
+                            bounds.height - 2.0,
+                        ),
+                        [Rgba(0, 0, 0, alpha); 4],
+                    );
+                    let slot = ((item.y - hbc_panel.unwrap().1 - 22) / 82) * 2
+                        + usize::from(item.x > hbc_panel.unwrap().0 + 100);
+                    for light in 0..4 {
+                        let color = if light == slot && connected {
+                            Color::rgb(127, 196, 224)
+                        } else {
+                            Color::rgb(56, 56, 56)
+                        };
+                        frame.fill(
+                            rect(
+                                bounds.x + 8.0 + light as f32 * 8.0,
+                                bounds.y + 5.0,
+                                5.0,
+                                5.0,
+                            ),
+                            color,
+                        );
+                    }
+                }
                 ChromeKind::Button { focused } => {
                     let shade = if focused {
                         85
@@ -589,6 +648,7 @@ pub fn home_overlay_animated_frame(
         }
         match item.kind {
             ChromeKind::Panel => frame.theme_art(bounds, ThemeArt::Dialog, false),
+            ChromeKind::Card { .. } => frame.fill(bounds, Color::rgb(0, 0, 0)),
             ChromeKind::Button { focused } => {
                 let size = if item.width <= 160 {
                     ButtonSize::Tiny
