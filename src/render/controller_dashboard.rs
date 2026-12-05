@@ -17,12 +17,11 @@ const ROSTER_MUTED: Color = Color::rgb(163, 191, 208);
 
 /// Draw the roster over the HOME backdrop using its two-column panel layout.
 pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDashboard) {
-    const PANEL_WIDTH: u16 = 484;
-    const MARGIN: u16 = 20;
+    const PANEL_WIDTH: u16 = 568;
     const PADDING: f32 = 12.0;
     const GAP: f32 = 12.0;
     const COLUMN: f32 = (PANEL_WIDTH as f32 - 2.0 * PADDING - GAP) / 2.0;
-    let x = f32::from(frame.logical_width.saturating_sub(PANEL_WIDTH + MARGIN));
+    let x = f32::from(frame.logical_width.saturating_sub(PANEL_WIDTH)) / 2.0;
     let y = 128.0;
     let left_column = x + PADDING;
     let right_column = left_column + COLUMN + GAP;
@@ -106,22 +105,25 @@ pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDas
         frame,
         left_column,
         y + 168.0,
-        "Bluetooth",
-        &["Start the scan.", "Enable pairing on your pad."],
+        "Pair a Bluetooth controller",
+        &["Press Down to scan.", "Enter pairing mode on the pad."],
     );
     pairing_section(
         frame,
         right_column,
         y + 168.0,
-        "Wii Remote",
-        &["Press red SYNC on the Wii.", "Then press remote SYNC."],
+        "Pair a Wii Remote",
+        &[
+            "Press red SYNC on the console.",
+            "Then press SYNC on the remote.",
+        ],
     );
     pairing_section(
         frame,
         left_column,
         y + 214.0,
-        "Reconnect",
-        &["Paired before? Press L+R."],
+        "Reconnect a paired controller",
+        &["Press L+R on the Bluetooth controller."],
     );
 }
 
@@ -405,14 +407,14 @@ mod overlay_tests {
             "Find Controllers",
             "Press HOME",
             "Back",
-            "Bluetooth",
-            "Start the scan.",
-            "Enable pairing on your pad.",
-            "Wii Remote",
-            "Press red SYNC on the Wii.",
-            "Then press remote SYNC.",
-            "Reconnect",
-            "Paired before? Press L+R.",
+            "Pair a Bluetooth controller",
+            "Press Down to scan.",
+            "Enter pairing mode on the pad.",
+            "Pair a Wii Remote",
+            "Press red SYNC on the console.",
+            "Then press SYNC on the remote.",
+            "Reconnect a paired controller",
+            "Press L+R on the Bluetooth controller.",
         ] {
             assert!(labels.contains(&label), "missing panel label: {label}");
         }
@@ -424,9 +426,16 @@ mod overlay_tests {
                 .find(|run| run.value == value)
                 .unwrap()
         };
-        assert!(run("Start the scan.").y > run("Bluetooth").y);
-        assert!(run("Press red SYNC on the Wii.").y > run("Wii Remote").y);
-        assert!(run("Paired before? Press L+R.").y > run("Reconnect").y);
+        for (heading, first_line) in [
+            ("Pair a Bluetooth controller", "Press Down to scan."),
+            ("Pair a Wii Remote", "Press red SYNC on the console."),
+            (
+                "Reconnect a paired controller",
+                "Press L+R on the Bluetooth controller.",
+            ),
+        ] {
+            assert!(run(first_line).y > run(heading).y);
+        }
         let face = crate::font::ThemeFontFace::parse(
             "droidbold.ttf".into(),
             include_bytes!("../../assets/droidbold.ttf").to_vec(),
@@ -447,10 +456,18 @@ mod overlay_tests {
             let width = width(run);
             let right = run.x + width;
             assert!(
-                right <= f32::from(frame.logical_width) - 20.0,
+                right <= f32::from(frame.logical_width) - 36.0,
                 "clipped label: {}",
                 run.value
             );
+        }
+        let left_note = run("Pair a Bluetooth controller").x;
+        let right_note = run("Pair a Wii Remote").x;
+        assert_eq!(left_note, 56.0);
+        assert_eq!(right_note, 334.0);
+        for line in ["Press Down to scan.", "Enter pairing mode on the pad."] {
+            let line = run(line);
+            assert!(line.x + width(line) <= right_note - 12.0);
         }
     }
 }
