@@ -41,6 +41,14 @@ of the restart is consistent with the watchdog deadline. The run did
 not identify the first video failure, confirm entry into the physical
 return stub, or identify the cause of the incorrect return.
 
+The local C `stub.bin` is 7,104 bytes. A copy at `0x80001800` ends
+at `0x800033c0` and crosses the return configuration at
+`0x80002f00` and the platform data at `0x80003000`. The existing stub
+validator rejects this file. The Rust bundled stub is 5,216 bytes,
+ends at `0x80002c60`, and passes validation against its matching ELF.
+The exact WAD from the physical Wii is still unknown. These local
+artifact results do not identify the stub installed by that Wii launch.
+
 ## Options storage rescan
 
 Select a drive in Options and press OK to refresh its app list. If the
