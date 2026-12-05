@@ -88,6 +88,32 @@ It saves `report.wir`, `probe.log`, framebuffer captures, and progress data
 only when the Wii connects and sends those bytes. A timeout with zero accepted
 connections therefore still has a `result.json`, but no report or probe files.
 
+### Keep-CPU-scanout framebuffer comparison
+
+Build with `--features startup-framebuffer-probe`. This mode skips the early
+network connect, keeps the CPU diagnostic XFB selected for VI, and arms a
+60-second loader-return watchdog. At `GX COPY START`, it sends the CPU scanout
+image. After GX copies the first frame, it sends the GX XFB bytes as a second
+checkpoint while the CPU diagnostic image remains selected. The watchdog leaves
+the last CPU frame visible and calls the shared HBC loader exit. Debugger stage 2
+means the watchdog fired. Stage 3 means it reached the exit call.
+`HBC_RECOVERY_RESET_STAGE` records the last event from the SDK reset path
+without drawing or sending a network report. Confirm a successful return by
+observing the HBC browser and checking input after the DOL exits.
+
+For the Dolphin return check, use `tools/probe_hbc_reference_input_dolphin.py`
+with the C Reborn DOL and a private SD app fixture. Pass
+`--verify-app-entry --verify-startup-watchdog-return` and the reset hook address
+from the matching ELF. Inspect the trace, return screen, and input screenshot.
+
+Start `python3 tools/capture_startup_frames.py --host <mac-lan-ip>
+--output <evidence-dir>` before launching the diagnostic DOL with report
+arguments for that host on port 4298. The receiver saves the raw YUYV image,
+PNG screenshot, and a JSON record for each checkpoint. Compare the `GX COPY
+START` CPU capture with `GX XFB READBACK`; VI continues to scan out the CPU XFB
+through both checks. A saved capture proves bytes reached the host. It does not
+prove the physical display output or a successful loader return.
+
 The automated Dolphin GDB capture helper is `target/capture-startup.py`; its
 profile and logs are under the ignored `target/` directory. The diagnostic
 feature is disabled in normal builds.

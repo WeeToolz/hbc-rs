@@ -1,5 +1,25 @@
 # Development results
 
+## Startup framebuffer and watchdog trace
+
+The C Reborn DOL launched the Rust probe in Dolphin from a private SD folder.
+The Mac received the CPU framebuffer before the first GX copy, the CPU
+framebuffer after the copy, and the separate GX framebuffer. The VI readback
+reported the same current and next CPU framebuffer address after the mode
+change. The 12-second watchdog resumed after sleep, entered the SDK exit
+path, completed IOS shutdown, and reached the stub handoff.
+
+The first trace found the `STUBHAXX` signature at the return address with a
+zero entry instruction. The SDK now checks the branch instruction as well as
+the signature. A repeat run recorded the bundled entry instruction
+`0x48000010` at the same handoff. A single-step run confirmed that the CPU
+reached the stub entry at `0x80001800`. Dolphin closed before the HBC browser
+reappeared. Physical Wii recovery remains open. No physical upload was made.
+
+The [baseline trace](docs/review/evidence/2026-12-04-startup-framebuffer-probe/dolphin-c-stub-entry/test/result.json)
+and the [repeat trace](docs/review/evidence/2026-12-04-startup-framebuffer-probe/dolphin-recovery-handoff-steps-r2/test/result.json)
+record the exact DOL identities, reset events, and stub bytes.
+
 ## Options storage rescan
 
 Select a drive in Options and press OK to refresh its app list. If the
