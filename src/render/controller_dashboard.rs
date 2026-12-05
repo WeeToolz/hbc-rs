@@ -185,12 +185,13 @@ pub fn draw_controller_roster_panel(
         1.0,
         ROSTER_MUTED,
     );
-    pairing_section(
+    label(
         frame,
         left_column,
-        y + 195.0,
-        "Already paired?",
-        &["Press L+R on your Bluetooth controller to reconnect."],
+        y + 204.0,
+        "Reconnect: Press L+R on each controller in player order.",
+        1.0,
+        PALE,
     );
 }
 
@@ -500,9 +501,8 @@ mod overlay_tests {
             for player in ["Player 1", "Player 2", "Player 3", "Player 4"] {
                 assert_eq!(has(player), is_roster);
             }
-            assert_eq!(has("Already paired?"), is_roster);
             assert_eq!(
-                has("Press L+R on your Bluetooth controller to reconnect."),
+                has("Reconnect: Press L+R on each controller in player order."),
                 is_roster
             );
             assert_eq!(has("Pair Controllers"), is_roster);
