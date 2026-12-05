@@ -101,14 +101,6 @@ means the watchdog fired. Stage 3 means it reached the exit call.
 without drawing or sending a network report. Confirm a successful return by
 observing the HBC browser and checking input after the DOL exits.
 
-For the Dolphin return check, use `tools/probe_hbc_reference_input_dolphin.py`
-with the C Reborn DOL and a private SD app fixture. Pass
-`--verify-app-entry --verify-startup-watchdog-return` and the reset hook address
-from the matching ELF. If Dolphin intercepts the stub entry with `HBReload`,
-pass `--step-stub-entry-branch`. The debugger verifies the entry branch and
-sets the guest PC to its destination. The stub body then runs in Dolphin.
-Inspect the trace, return screen, and input screenshot.
-
 Start `python3 tools/capture_startup_frames.py --host <mac-lan-ip>
 --output <evidence-dir>` before launching the diagnostic DOL with report
 arguments for that host on port 4298. The receiver saves the raw YUYV image,
@@ -116,6 +108,37 @@ PNG screenshot, and a JSON record for each checkpoint. Compare the `GX COPY
 START` CPU capture with `GX XFB READBACK`; VI continues to scan out the CPU XFB
 through both checks. A saved capture proves bytes reached the host. It does not
 prove the physical display output or a successful loader return.
+
+### Dolphin watchdog return check
+
+Dolphin's default `HBReload` hook writes the `STUBHAXX` signature into low
+memory and stops the emulator when the guest reaches `0x80001800`. That
+signature can be present with a zero entry instruction. A debugger disconnect
+or a clean emulator exit at that address gives no evidence that HBC returned.
+See [Dolphin's hook setup](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HLE/HLE.cpp)
+and [the hook implementation](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HLE/HLE_Misc.cpp).
+
+1. Launch the exact Rust DOL through the C Reborn DOL with a private SD
+   fixture and a private NAND copy that contains the expected HBC title.
+   Record both DOL hashes, the fixture arguments, and the Dolphin version.
+2. Run `tools/probe_hbc_reference_input_dolphin.py` with
+   `--verify-app-entry --verify-startup-watchdog-return`. Pass
+   `--recovery-reset-hook` with the address of `record_recovery_reset_stage`
+   from the matching Rust ELF. Use `--step-stub-entry-branch` when the test
+   profile has Dolphin's default hook. The debugger first confirms that the
+   SDK reached `0x80001800`. It then validates the actual entry instruction
+   and sets the guest PC to that branch's destination. Dolphin executes the
+   rest of the PowerPC stub. Record this debugger step in the test result.
+3. Confirm the expected title launch in the IOS log, the returned HBC browser
+   in a screenshot, and a fresh Wiiload `Listening` event after the title
+   starts. If the test includes input, send a button press that produces a
+   visible UI change, such as opening app details. An animated background
+   can change between screenshots without any input.
+
+The [reference run](review/evidence/2026-12-04-startup-framebuffer-probe/dolphin-recovery-ppc-entry/test/result.json)
+confirmed the title launch, browser, and listener. The Down press did not
+produce a visible UI change. Use a separate physical Wii run to verify
+hardware recovery.
 
 The automated Dolphin GDB capture helper is `target/capture-startup.py`; its
 profile and logs are under the ignored `target/` directory. The diagnostic
