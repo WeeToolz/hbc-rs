@@ -452,7 +452,9 @@ pub struct HitTarget {
 }
 
 mod controller_dashboard;
-pub use controller_dashboard::{controller_dashboard_frame, draw_controller_roster_panel};
+pub use controller_dashboard::{
+    controller_dashboard_frame, draw_controller_roster_panel, home_roster_button_bounds,
+};
 
 pub struct HomeOverlayStatus<'a> {
     pub version: &'a str,

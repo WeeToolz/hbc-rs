@@ -2,8 +2,8 @@
 
 use ogc_controller::{ControllerKind, ControllerSource, RosterPlayer};
 
-use super::{Color, Frame, rect};
-use crate::controller_dashboard::ControllerDashboard;
+use super::{Color, Frame, Rect, rect};
+use crate::controller_dashboard::{ControllerDashboard, HomeRosterPage};
 
 const WHITE: Color = Color::rgb(249, 253, 255);
 const INK: Color = Color::rgb(17, 46, 66);
@@ -14,20 +14,42 @@ const BORDER: Color = Color::rgb(133, 162, 179);
 const NAVY: Color = Color::rgb(8, 28, 45);
 const KEY: Color = Color::rgb(27, 63, 85);
 const ROSTER_MUTED: Color = Color::rgb(163, 191, 208);
+const PANEL_WIDTH: f32 = 568.0;
+const PANEL_TOP: f32 = 128.0;
+const PADDING: f32 = 12.0;
+const GAP: f32 = 12.0;
+const COLUMN: f32 = (PANEL_WIDTH - 2.0 * PADDING - GAP) / 2.0;
 
-/// Draw the roster over the HOME backdrop using its two-column panel layout.
-pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDashboard) {
-    const PANEL_WIDTH: u16 = 568;
-    const PADDING: f32 = 12.0;
-    const GAP: f32 = 12.0;
-    const COLUMN: f32 = (PANEL_WIDTH as f32 - 2.0 * PADDING - GAP) / 2.0;
-    let x = f32::from(frame.logical_width.saturating_sub(PANEL_WIDTH)) / 2.0;
-    let y = 128.0;
+fn panel_left(width: u16) -> f32 {
+    ((f32::from(width) - PANEL_WIDTH) / 2.0).max(0.0)
+}
+
+pub fn home_roster_button_bounds(width: u16, page: HomeRosterPage) -> Rect {
+    let left = panel_left(width);
+    match page {
+        HomeRosterPage::Roster => rect(
+            left + PADDING + COLUMN + GAP,
+            PANEL_TOP + 137.0,
+            COLUMN,
+            30.0,
+        ),
+        HomeRosterPage::PairInfo => rect(left + PADDING, PANEL_TOP + 195.0, COLUMN, 30.0),
+    }
+}
+
+/// Draw the roster or its pairing instructions over the HOME backdrop.
+pub fn draw_controller_roster_panel(
+    frame: &mut Frame,
+    dashboard: &ControllerDashboard,
+    page: HomeRosterPage,
+) {
+    let x = panel_left(frame.logical_width);
+    let y = PANEL_TOP;
     let left_column = x + PADDING;
     let right_column = left_column + COLUMN + GAP;
     super::draw_home_gradient(
         frame,
-        rect(x, y, f32::from(PANEL_WIDTH), 252.0),
+        rect(x, y, PANEL_WIDTH, 244.0),
         [
             super::Rgba(31, 70, 92, 255),
             super::Rgba(19, 39, 51, 255),
@@ -35,6 +57,32 @@ pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDas
             super::Rgba(18, 41, 55, 255),
         ],
     );
+    let button = home_roster_button_bounds(frame.logical_width, page);
+    if page == HomeRosterPage::PairInfo {
+        label(frame, left_column, y + 6.0, "Pair Info", 1.5, WHITE);
+        pairing_section(
+            frame,
+            left_column,
+            y + 44.0,
+            "Bluetooth controller",
+            &[
+                "On Controllers, press Down to scan.",
+                "Put the controller in pairing mode.",
+            ],
+        );
+        pairing_section(
+            frame,
+            left_column,
+            y + 109.0,
+            "Wii Remote",
+            &[
+                "On Controllers, press the red SYNC button on the Wii.",
+                "Then press the SYNC button on the Wii Remote.",
+            ],
+        );
+        home_roster_button(frame, button, "Back");
+        return;
+    }
     label(frame, left_column, y + 6.0, "Controllers", 1.5, WHITE);
     for (index, slot) in dashboard.slots().iter().enumerate() {
         let left = [left_column, right_column][index % 2];
@@ -93,37 +141,54 @@ pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDas
     if let Some(status) = dashboard.status() {
         label(frame, left_column, y + 119.0, status, 1.0, PALE);
     }
-    frame.fill(rect(left_column, y + 134.0, 2.0 * COLUMN + GAP, 31.0), NAVY);
-    for (column, action, shortcut) in [
-        (left_column, "Find Controllers", "Press Down"),
-        (right_column, "Back", "Press HOME"),
-    ] {
-        label(frame, column + 8.0, y + 135.0, action, 1.0, WHITE);
-        label(frame, column + 8.0, y + 150.0, shortcut, 1.0, ROSTER_MUTED);
-    }
-    pairing_section(
+    label(
         frame,
         left_column,
-        y + 168.0,
-        "Pair a Bluetooth controller",
-        &["Press Down to scan.", "Enter pairing mode on the pad."],
+        y + 138.0,
+        "Find Controllers",
+        1.0,
+        WHITE,
     );
-    pairing_section(
+    label(
+        frame,
+        left_column,
+        y + 154.0,
+        "Press Down to scan.",
+        1.0,
+        ROSTER_MUTED,
+    );
+    home_roster_button(frame, button, "Pair Info");
+    label(
         frame,
         right_column,
-        y + 168.0,
-        "Pair a Wii Remote",
-        &[
-            "Press red SYNC on the console.",
-            "Then press SYNC on the remote.",
-        ],
+        y + 173.0,
+        "Press HOME to close Controllers.",
+        1.0,
+        ROSTER_MUTED,
     );
     pairing_section(
         frame,
         left_column,
-        y + 214.0,
-        "Reconnect a paired controller",
-        &["Press L+R on the Bluetooth controller."],
+        y + 195.0,
+        "Already paired?",
+        &["Press L+R on your Bluetooth controller to reconnect."],
+    );
+}
+
+fn home_roster_button(frame: &mut Frame, bounds: Rect, value: &str) {
+    super::draw_home_focus_glow(frame, bounds);
+    super::draw_home_gradient(
+        frame,
+        bounds,
+        [138, 104, 85, 64].map(|s| super::Rgba(s, s, s, 255)),
+    );
+    centered(
+        frame,
+        bounds.x + bounds.width / 2.0,
+        bounds.y + 7.0,
+        value,
+        1.0,
+        WHITE,
     );
 }
 
@@ -340,8 +405,15 @@ fn label(frame: &mut Frame, x: f32, y: f32, value: &str, scale: f32, color: Colo
 }
 
 fn centered(frame: &mut Frame, x: f32, y: f32, value: &str, scale: f32, color: Color) {
-    let width = (value.chars().count() as f32 * 6.0 - 1.0) * scale;
-    label(frame, x - width / 2.0, y, value, scale, color);
+    if frame.text_file.is_some() {
+        label(frame, x, y, value, scale, color);
+        if let Some(run) = frame.text_runs.last_mut() {
+            run.center_align = true;
+        }
+    } else {
+        let width = (value.chars().count() as f32 * 6.0 - 1.0) * scale;
+        label(frame, x - width / 2.0, y, value, scale, color);
+    }
 }
 
 fn silhouette(
@@ -384,90 +456,50 @@ mod overlay_tests {
     use super::*;
 
     #[test]
-    fn roster_panel_shows_four_slots_and_search_actions() {
-        let mut frame = Frame {
-            logical_width: 640,
-            text_file: Some("droidbold.ttf".into()),
-            ..Frame::default()
-        };
+    fn home_roster_separates_pairing_help_from_reconnect() {
         let mut dashboard = ControllerDashboard::default();
         dashboard.discovery_requested(true, 0);
-        draw_controller_roster_panel(&mut frame, &dashboard);
-        let labels: alloc::vec::Vec<_> = frame
-            .text_runs
-            .iter()
-            .map(|run| run.value.as_str())
-            .collect();
-        assert!(labels.contains(&"Controllers"));
-        for slot in ["Player 1", "Player 2", "Player 3", "Player 4"] {
-            assert!(labels.contains(&slot));
-        }
-        for label in [
-            "Press Down",
-            "Find Controllers",
-            "Press HOME",
-            "Back",
-            "Pair a Bluetooth controller",
-            "Press Down to scan.",
-            "Enter pairing mode on the pad.",
-            "Pair a Wii Remote",
-            "Press red SYNC on the console.",
-            "Then press SYNC on the remote.",
-            "Reconnect a paired controller",
-            "Press L+R on the Bluetooth controller.",
-        ] {
-            assert!(labels.contains(&label), "missing panel label: {label}");
-        }
-
-        let run = |value: &str| {
-            frame
-                .text_runs
-                .iter()
-                .find(|run| run.value == value)
-                .unwrap()
-        };
-        for (heading, first_line) in [
-            ("Pair a Bluetooth controller", "Press Down to scan."),
-            ("Pair a Wii Remote", "Press red SYNC on the console."),
-            (
-                "Reconnect a paired controller",
-                "Press L+R on the Bluetooth controller.",
-            ),
-        ] {
-            assert!(run(first_line).y > run(heading).y);
-        }
         let face = crate::font::ThemeFontFace::parse(
             "droidbold.ttf".into(),
             include_bytes!("../../assets/droidbold.ttf").to_vec(),
         )
         .unwrap();
-        let width =
-            |run: &super::super::TextRun| face.measure_width(&run.value, run.size) * run.scale;
-        let scan = run("Scanning. Put the controller in pairing mode.");
-        assert!(scan.y + f32::from(scan.size) <= run("Find Controllers").y);
-        for (shortcut, action) in [("Press Down", "Find Controllers"), ("Press HOME", "Back")] {
-            let shortcut = run(shortcut);
-            let action = run(action);
-            assert_eq!(shortcut.x, action.x);
-            assert!(shortcut.y > action.y);
-            assert_eq!(shortcut.color, ROSTER_MUTED);
-        }
-        for run in &frame.text_runs {
-            let width = width(run);
-            let right = run.x + width;
-            assert!(
-                right <= f32::from(frame.logical_width) - 36.0,
-                "clipped label: {}",
-                run.value
+        for page in [HomeRosterPage::Roster, HomeRosterPage::PairInfo] {
+            let mut frame = Frame {
+                logical_width: 640,
+                text_file: Some("droidbold.ttf".into()),
+                ..Frame::default()
+            };
+            draw_controller_roster_panel(&mut frame, &dashboard, page);
+            let has = |label| frame.text_runs.iter().any(|run| run.value == label);
+            let is_roster = page == HomeRosterPage::Roster;
+            for player in ["Player 1", "Player 2", "Player 3", "Player 4"] {
+                assert_eq!(has(player), is_roster);
+            }
+            assert_eq!(has("Already paired?"), is_roster);
+            assert_eq!(
+                has("Press L+R on your Bluetooth controller to reconnect."),
+                is_roster
             );
-        }
-        let left_note = run("Pair a Bluetooth controller").x;
-        let right_note = run("Pair a Wii Remote").x;
-        assert_eq!(left_note, 56.0);
-        assert_eq!(right_note, 334.0);
-        for line in ["Press Down to scan.", "Enter pairing mode on the pad."] {
-            let line = run(line);
-            assert!(line.x + width(line) <= right_note - 12.0);
+            assert_eq!(has("Find Controllers"), is_roster);
+            assert_eq!(has("Put the controller in pairing mode."), !is_roster);
+            assert_eq!(
+                has("Then press the SYNC button on the Wii Remote."),
+                !is_roster
+            );
+            let button = home_roster_button_bounds(frame.logical_width, page);
+            let caption = if is_roster { "Pair Info" } else { "Back" };
+            let run = frame
+                .text_runs
+                .iter()
+                .find(|run| run.value == caption && run.center_align)
+                .unwrap();
+            assert_eq!(run.x, button.x + button.width / 2.0);
+            for run in &frame.text_runs {
+                let width = face.measure_width(&run.value, run.size) * run.scale;
+                let right = run.x + if run.center_align { width / 2.0 } else { width };
+                assert!(right <= 604.0, "clipped label: {}", run.value);
+            }
         }
     }
 }

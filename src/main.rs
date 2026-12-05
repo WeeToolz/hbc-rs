@@ -2277,6 +2277,7 @@ fn run_home_overlay(
         .unwrap_or_else(|| String::from("Not initialized"));
     let mut action = Action::None;
     let mut find_requested = false;
+    let mut roster_page = hbc_rs::controller_dashboard::HomeRosterPage::default();
     let mut speaker = None::<hbc_rs::platform::remote_speaker::Playback>;
     let strip_entered_at = ogc_lwp::sys::now_ticks();
     let mut panel_entered_at = strip_entered_at;
@@ -2313,14 +2314,35 @@ fn run_home_overlay(
                 pointer.y = home_axis(pointer.y, height, height);
             }
             let dashboard_was_open = dashboard.is_open();
-            let dashboard_consumed = closing.is_none()
-                && update_controller_dashboard_with_request(
-                    dashboard,
-                    &snapshot,
-                    true,
-                    find_requested,
-                );
+            let pair_info_consumed = closing.is_none() && dashboard_was_open && {
+                let before = roster_page;
+                let confirm = frame.pressed.contains(&hbc_rs::app::Input::Confirm)
+                    && frame.pointer.is_none_or(|point| {
+                        let button = hbc_rs::render::home_roster_button_bounds(HOME_WIDTH, before);
+                        (button.x..button.right()).contains(&f32::from(point.x))
+                            && (button.y..button.bottom()).contains(&f32::from(point.y))
+                    });
+                let consumed = roster_page.update(&frame.pressed, confirm);
+                if before != roster_page {
+                    ogc_system::report(format_args!(
+                        "HBC_UI_EVENT v=1 name=controller_pair_info open={}\n",
+                        u8::from(
+                            roster_page == hbc_rs::controller_dashboard::HomeRosterPage::PairInfo
+                        ),
+                    ));
+                }
+                consumed
+            };
+            let dashboard_consumed = pair_info_consumed
+                || (closing.is_none()
+                    && update_controller_dashboard_with_request(
+                        dashboard,
+                        &snapshot,
+                        true,
+                        find_requested,
+                    ));
             if dashboard.is_open() != dashboard_was_open {
+                roster_page = Default::default();
                 overlay.focus_controllers();
             }
             find_requested = false;
@@ -2598,13 +2620,17 @@ fn run_home_overlay(
                         / 256) as i16,
                 );
                 if dashboard.is_open() {
-                    hbc_rs::render::draw_controller_roster_panel(&mut scene, dashboard);
+                    hbc_rs::render::draw_controller_roster_panel(
+                        &mut scene,
+                        dashboard,
+                        roster_page,
+                    );
                 }
                 scene
             };
             if closing.is_none()
-                && !dashboard.is_open()
-                && (overlay.speaker_channel().is_some()
+                && (dashboard.is_open()
+                    || overlay.speaker_channel().is_some()
                     || matches!(overlay.page(), Page::Strip | Page::Hbc | Page::WiiMote))
                 && let Some(pointer) = frame.pointer
             {

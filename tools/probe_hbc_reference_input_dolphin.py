@@ -690,6 +690,25 @@ def main():
                     remote.send('RELEASE X')
                     joined, events = roster(1, 1, len(events))
                     capture('controller-dashboard-joined')
+                    if args.home_overlay:
+                        def pair_info(opened, after_count):
+                            return wait_for_events(
+                                log, lambda event: event['name'] == 'controller_pair_info'
+                                and event.get('open') == str(opened),
+                                12, 'Controllers Pair Info', after_count=after_count,
+                            )
+
+                        remote.button('A')
+                        _, events = pair_info(1, len(events))
+                        capture('controller-pair-info-open')
+                        return_index = len(events)
+                        remote.button('B')
+                        _, events = pair_info(0, return_index)
+                        if any(event['name'] == 'controller_dashboard'
+                               for event in events[return_index:]):
+                            raise RuntimeError('Back changed the controller roster from Pair Info')
+                        capture('controller-pair-info-return')
+                        result['controller_pair_info'] = 'opened with Confirm and returned with Back'
                     remote.button('D_DOWN')
                     discovery, events = wait_for_events(
                         log,

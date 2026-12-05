@@ -5,6 +5,34 @@ use ogc_controller::{
     ControllerState, RosterAction,
 };
 
+use crate::app::Input;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum HomeRosterPage {
+    #[default]
+    Roster,
+    PairInfo,
+}
+
+impl HomeRosterPage {
+    /// Pair Info owns input until the user returns to the roster.
+    pub fn update(&mut self, pressed: &[Input], confirm: bool) -> bool {
+        match *self {
+            Self::Roster if confirm => {
+                *self = Self::PairInfo;
+                true
+            }
+            Self::PairInfo => {
+                if confirm || pressed.contains(&Input::Back) || pressed.contains(&Input::Home) {
+                    *self = Self::Roster;
+                }
+                true
+            }
+            Self::Roster => false,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct ControllerDashboard {
     roster: ControllerRoster,
@@ -156,6 +184,19 @@ fn opens_dashboard(snapshot: &ControllerSnapshot) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn home_roster_pair_info_returns_to_the_roster_and_consumes_back() {
+        let mut page = HomeRosterPage::default();
+        assert!(!page.update(&[Input::Down], false));
+        assert!(page.update(&[Input::Confirm], true));
+        assert_eq!(page, HomeRosterPage::PairInfo);
+        assert!(page.update(&[Input::Down], false));
+        assert_eq!(page, HomeRosterPage::PairInfo);
+        assert!(page.update(&[Input::Back], false));
+        assert_eq!(page, HomeRosterPage::Roster);
+        assert!(!page.update(&[Input::Home], false));
+    }
 
     fn controller(source: ControllerSource, held: Buttons, down: Buttons) -> ControllerState {
         ControllerState {
