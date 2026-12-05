@@ -186,13 +186,15 @@ def main():
                         help='Trace SDK reset events at the matching ELF reset hook')
     parser.add_argument('--recovery-stub-breakpoint', type=lambda value: int(value, 0),
                         action='append', default=[], help='Trace an address in the installed return stub')
+    parser.add_argument('--step-stub-entry-branch', action='store_true',
+                        help='Apply the stub entry branch in the debugger to bypass Dolphin HBReload')
     args = parser.parse_args()
     if args.startup_breakpoint and not args.verify_app_entry:
         parser.error('--startup-breakpoint requires --verify-app-entry')
     if args.recovery_reset_hook is not None and not args.verify_startup_watchdog_return:
         parser.error('--recovery-reset-hook requires --verify-startup-watchdog-return')
-    if args.recovery_stub_breakpoint and args.recovery_reset_hook is None:
-        parser.error('--recovery-stub-breakpoint requires --recovery-reset-hook')
+    if (args.recovery_stub_breakpoint or args.step_stub_entry_branch) and args.recovery_reset_hook is None:
+        parser.error('Stub tracing options require --recovery-reset-hook')
     if args.home_close and (not args.home_overlay or not args.home_framebuffer_host):
         parser.error('--home-close requires --home-overlay and --home-framebuffer-host')
     if args.home_close and args.controller_dashboard:
@@ -574,6 +576,15 @@ def main():
                                     break
                             else:
                                 raise RuntimeError('SDK handoff did not reach the loader stub')
+                            if args.step_stub_entry_branch:
+                                entry = int.from_bytes(stub[:4], 'big')
+                                displacement = entry & 0x03fffffc
+                                if entry & 0xfc000003 != 0x48000000 or not 0x10 <= displacement < 0x1800:
+                                    raise RuntimeError(f'Invalid loader stub entry: {entry:#010x}')
+                                destination = 0x80001800 + displacement
+                                if debug.command(f'P40={destination:08x}') != 'OK':
+                                    raise RuntimeError('Dolphin rejected the stub entry branch destination')
+                                result['debugger_stub_branch_destination'] = hex(destination)
                             result['loader_stub_breakpoints'] = []
                             for address in args.recovery_stub_breakpoint:
                                 if address < 0x80000000:

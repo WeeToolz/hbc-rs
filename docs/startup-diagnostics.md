@@ -104,7 +104,10 @@ observing the HBC browser and checking input after the DOL exits.
 For the Dolphin return check, use `tools/probe_hbc_reference_input_dolphin.py`
 with the C Reborn DOL and a private SD app fixture. Pass
 `--verify-app-entry --verify-startup-watchdog-return` and the reset hook address
-from the matching ELF. Inspect the trace, return screen, and input screenshot.
+from the matching ELF. If Dolphin intercepts the stub entry with `HBReload`,
+pass `--step-stub-entry-branch`. The debugger verifies the entry branch and
+sets the guest PC to its destination. The stub body then runs in Dolphin.
+Inspect the trace, return screen, and input screenshot.
 
 Start `python3 tools/capture_startup_frames.py --host <mac-lan-ip>
 --output <evidence-dir>` before launching the diagnostic DOL with report

@@ -13,11 +13,17 @@ The first trace found the `STUBHAXX` signature at the return address with a
 zero entry instruction. The SDK now checks the branch instruction as well as
 the signature. A repeat run recorded the bundled entry instruction
 `0x48000010` at the same handoff. A single-step run confirmed that the CPU
-reached the stub entry at `0x80001800`. Dolphin closed before the HBC browser
-reappeared. Physical Wii recovery remains open. No physical upload was made.
+reached the stub entry at `0x80001800`. Dolphin's default `HBReload` hook
+stops the emulator at this address.
+
+In the final run, the debugger applied the verified branch to `0x80001810`.
+The PowerPC stub body launched the installed HBC title. The browser
+reappeared and the Wiiload receiver reported Listening. The test did not
+observe a UI change after the Down input. Physical Wii recovery remains
+open. No physical upload was made.
 
 The [baseline trace](docs/review/evidence/2026-12-04-startup-framebuffer-probe/dolphin-c-stub-entry/test/result.json)
-and the [repeat trace](docs/review/evidence/2026-12-04-startup-framebuffer-probe/dolphin-recovery-handoff-steps-r2/test/result.json)
+and the [return trace](docs/review/evidence/2026-12-04-startup-framebuffer-probe/dolphin-recovery-ppc-entry/test/result.json)
 record the exact DOL identities, reset events, and stub bytes.
 
 ## Options storage rescan
