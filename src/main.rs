@@ -2312,6 +2312,7 @@ fn run_home_overlay(
                 let height = hbc_rs::render::LOGICAL_HEIGHT;
                 pointer.y = home_axis(pointer.y, height, height);
             }
+            let dashboard_was_open = dashboard.is_open();
             let dashboard_consumed = closing.is_none()
                 && update_controller_dashboard_with_request(
                     dashboard,
@@ -2319,6 +2320,9 @@ fn run_home_overlay(
                     true,
                     find_requested,
                 );
+            if dashboard.is_open() != dashboard_was_open {
+                overlay.focus_controllers();
+            }
             find_requested = false;
             let mut remotes = [false; 4];
             for controller in snapshot.controllers() {
@@ -2566,7 +2570,7 @@ fn run_home_overlay(
                 let clock = format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60);
                 let mut roster_strip = visible_overlay.clone();
                 if dashboard.is_open() {
-                    roster_strip.show_strip();
+                    roster_strip.focus_controllers();
                     update_dashboard_discovery(dashboard);
                 }
                 let mut scene = hbc_rs::render::home_overlay_animated_frame(

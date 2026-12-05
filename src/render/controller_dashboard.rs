@@ -16,11 +16,11 @@ const KEY: Color = Color::rgb(27, 63, 85);
 
 /// Draw the roster over the HOME backdrop using its two-column panel layout.
 pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDashboard) {
-    let x = 20.0;
-    let y = 140.0;
+    let x = f32::from(frame.logical_width.saturating_sub(420));
+    let y = 128.0;
     super::draw_home_gradient(
         frame,
-        rect(x, y, 400.0, 236.0),
+        rect(x, y, 400.0, 252.0),
         [
             super::Rgba(31, 70, 92, 255),
             super::Rgba(19, 39, 51, 255),
@@ -28,52 +28,151 @@ pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDas
             super::Rgba(18, 41, 55, 255),
         ],
     );
-    label(frame, x + 10.0, y + 8.0, "Controllers", 1.0, WHITE);
+    label(frame, x + 10.0, y + 8.0, "Controllers", 1.5, WHITE);
     for (index, slot) in dashboard.slots().iter().enumerate() {
         let left = x + 10.0 + (index % 2) as f32 * 195.0;
-        let top = y + 34.0 + (index / 2) as f32 * 54.0;
-        frame.fill(rect(left, top, 185.0, 48.0), KEY);
+        let top = y + 29.0 + (index / 2) as f32 * 44.0;
+        let connected = slot.is_some();
+        super::draw_home_gradient(
+            frame,
+            rect(left, top, 185.0, 39.0),
+            if connected {
+                [
+                    super::Rgba(83, 121, 143, 245),
+                    super::Rgba(58, 94, 115, 245),
+                    super::Rgba(42, 73, 91, 245),
+                    super::Rgba(71, 105, 124, 245),
+                ]
+            } else {
+                [
+                    super::Rgba(88, 111, 125, 190),
+                    super::Rgba(64, 85, 99, 190),
+                    super::Rgba(43, 62, 75, 190),
+                    super::Rgba(72, 94, 108, 190),
+                ]
+            },
+        );
+        super::draw_home_gradient(
+            frame,
+            rect(left + 1.0, top + 1.0, 183.0, 37.0),
+            if connected {
+                [
+                    super::Rgba(0, 5, 10, 200),
+                    super::Rgba(0, 4, 8, 205),
+                    super::Rgba(0, 3, 7, 210),
+                    super::Rgba(0, 5, 10, 205),
+                ]
+            } else {
+                [
+                    super::Rgba(0, 5, 10, 135),
+                    super::Rgba(0, 4, 8, 140),
+                    super::Rgba(0, 3, 7, 145),
+                    super::Rgba(0, 5, 10, 140),
+                ]
+            },
+        );
         let player = ["Player 1", "Player 2", "Player 3", "Player 4"][index];
-        label(frame, left + 8.0, top + 6.0, player, 1.0, WHITE);
+        label(frame, left + 8.0, top + 5.0, player, 1.0, PALE);
         let name = slot.map_or("Not connected", |player| device_art(player.kind).0);
-        label(frame, left + 8.0, top + 25.0, name, 1.0, PALE);
+        label(
+            frame,
+            left + 8.0,
+            top + 21.0,
+            name,
+            1.0,
+            if connected { WHITE } else { PALE },
+        );
     }
     if let Some(status) = dashboard.status() {
-        label(frame, x + 10.0, y + 146.0, status, 1.0, WHITE);
+        label(frame, x + 10.0, y + 121.0, status, 1.0, WHITE);
     }
-    label(
+    hint_button(
         frame,
         x + 10.0,
-        y + 174.0,
-        "Down: Find controllers",
+        y + 126.0,
+        185.0,
+        "DOWN",
+        "Find Controllers",
+    );
+    hint_button(frame, x + 205.0, y + 126.0, 185.0, "HOME", "Back");
+    pairing_section(
+        frame,
+        x + 10.0,
+        y + 157.0,
+        "Bluetooth",
+        &["Scan, then hold Pair on controller."],
+    );
+    pairing_section(
+        frame,
+        x + 10.0,
+        y + 188.0,
+        "Wii Remote",
+        &["Press red SYNC on Wii, then remote."],
+    );
+    pairing_section(
+        frame,
+        x + 10.0,
+        y + 219.0,
+        "Reconnect",
+        &["Paired before? Press L+R."],
+    );
+}
+
+fn hint_button(frame: &mut Frame, x: f32, y: f32, width: f32, badge: &str, text: &str) {
+    super::draw_home_gradient(
+        frame,
+        rect(x, y, width, 22.0),
+        [
+            super::Rgba(82, 89, 95, 255),
+            super::Rgba(56, 61, 66, 255),
+            super::Rgba(39, 43, 47, 255),
+            super::Rgba(64, 70, 75, 255),
+        ],
+    );
+    let badge_width = badge.chars().count() as f32 * 6.0 + 10.0;
+    super::draw_home_gradient(
+        frame,
+        rect(x + 5.0, y + 4.0, badge_width, 14.0),
+        [
+            super::Rgba(21, 107, 154, 255),
+            super::Rgba(12, 79, 119, 255),
+            super::Rgba(8, 57, 89, 255),
+            super::Rgba(17, 91, 133, 255),
+        ],
+    );
+    centered(
+        frame,
+        x + 5.0 + badge_width / 2.0,
+        y + 8.0,
+        badge,
         1.0,
         WHITE,
     );
-    label(frame, x + 205.0, y + 174.0, "Home / B: Back", 1.0, WHITE);
-    label(
+    let text_x = x + 5.0 + badge_width + 10.0;
+    let action_width = width - (text_x - x) - 5.0;
+    centered(
         frame,
-        x + 10.0,
-        y + 190.0,
-        "Bluetooth: Find Controllers, then hold its Pair button.",
+        text_x + action_width / 2.0,
+        y + 7.0,
+        text,
         1.0,
-        PALE,
+        WHITE,
     );
-    label(
-        frame,
-        x + 10.0,
-        y + 205.0,
-        "Wii Remote: press red SYNC on the Wii, then on the remote.",
-        1.0,
-        PALE,
-    );
-    label(
-        frame,
-        x + 10.0,
-        y + 220.0,
-        "Paired Bluetooth pad: press L+R to reconnect.",
-        1.0,
-        PALE,
-    );
+}
+
+fn pairing_section(frame: &mut Frame, x: f32, y: f32, heading: &str, lines: &[&str]) {
+    frame.fill(rect(x, y + 2.0, 2.0, 7.0), BLUE);
+    label(frame, x + 8.0, y, heading, 1.0, WHITE);
+    for (index, line) in lines.iter().enumerate() {
+        label(
+            frame,
+            x + 8.0,
+            y + 14.0 + index as f32 * 12.0,
+            line,
+            1.0,
+            PALE,
+        );
+    }
 }
 
 const REMOTE: &[&str] = &[
@@ -172,31 +271,28 @@ pub fn controller_dashboard_frame(width: u16, dashboard: &ControllerDashboard) -
         },
     );
     action(&mut frame, right - 70.0, "Back", "Home / Wired B");
-    centered(
-        &mut frame,
-        mid,
-        420.0,
-        "Bluetooth pad: Find Controllers, then hold its Pair button.",
-        1.5,
-        PALE,
-    );
-    centered(
-        &mut frame,
-        mid,
-        438.0,
-        "Wii Remote: press red SYNC on the Wii, then on the remote.",
-        1.5,
-        PALE,
-    );
-    centered(
-        &mut frame,
-        mid,
-        456.0,
-        "Already paired? Press L+R on the Bluetooth pad to reconnect.",
-        1.5,
-        PALE,
-    );
+    pairing_summary(&mut frame, left + 10.0, 420.0);
     frame
+}
+
+fn pairing_summary(frame: &mut Frame, x: f32, y: f32) {
+    label(frame, x, y, "Bluetooth: Find, then hold Pair.", 1.0, PALE);
+    label(
+        frame,
+        x,
+        y + 13.0,
+        "Wii Remote: red SYNC on Wii and remote.",
+        1.0,
+        PALE,
+    );
+    label(
+        frame,
+        x,
+        y + 26.0,
+        "Paired: press L+R to reconnect.",
+        1.0,
+        PALE,
+    );
 }
 
 fn player_card(frame: &mut Frame, x: f32, width: f32, player: usize, entry: Option<RosterPlayer>) {
@@ -323,6 +419,7 @@ mod overlay_tests {
     #[test]
     fn roster_panel_shows_four_slots_and_search_actions() {
         let mut frame = Frame {
+            logical_width: 640,
             text_file: Some("test-font".into()),
             ..Frame::default()
         };
@@ -336,8 +433,39 @@ mod overlay_tests {
         for slot in ["Player 1", "Player 2", "Player 3", "Player 4"] {
             assert!(labels.contains(&slot));
         }
-        assert!(labels.contains(&"Down: Find controllers"));
-        assert!(labels.contains(&"Home / B: Back"));
+        for label in [
+            "DOWN",
+            "Find Controllers",
+            "HOME",
+            "Back",
+            "Bluetooth",
+            "Scan, then hold Pair on controller.",
+            "Wii Remote",
+            "Press red SYNC on Wii, then remote.",
+            "Reconnect",
+            "Paired before? Press L+R.",
+        ] {
+            assert!(labels.contains(&label), "missing panel label: {label}");
+        }
+
+        let run = |value: &str| {
+            frame
+                .text_runs
+                .iter()
+                .find(|run| run.value == value)
+                .unwrap()
+        };
+        assert!(run("Scan, then hold Pair on controller.").y > run("Bluetooth").y);
+        assert!(run("Press red SYNC on Wii, then remote.").y > run("Wii Remote").y);
+        assert!(run("Paired before? Press L+R.").y > run("Reconnect").y);
+        for run in &frame.text_runs {
+            let right = run.x + (run.value.chars().count() as f32 * 6.0 - 1.0) * run.scale;
+            assert!(
+                right <= f32::from(frame.logical_width) - 20.0,
+                "clipped label: {}",
+                run.value
+            );
+        }
     }
 }
 

@@ -532,6 +532,12 @@ impl AppHomeOverlay {
         self.page = Page::Strip;
     }
 
+    /// Return focus to the HOME Controllers button after the controller panel.
+    pub fn focus_controllers(&mut self) {
+        self.show_strip();
+        self.selected = 4;
+    }
+
     pub fn tick_input_frame(
         &mut self,
         frame: &crate::platform::input::InputFrame,
@@ -1184,6 +1190,24 @@ mod tests {
             assert_eq!(ui.page(), Page::Strip);
             assert_eq!(ui.selected(), strip_index);
         }
+    }
+    #[test]
+    fn controller_panel_returns_focus_to_controllers_for_confirm_and_back() {
+        let mut ui = AppHomeOverlay::default();
+        ui.configure_hbc(false);
+        open(&mut ui);
+        ui.focus_controllers();
+        assert_eq!(ui.page(), Page::Strip);
+        assert_eq!(ui.selected(), 4);
+        assert_eq!(ui.item_label(ui.selected()), "Controllers");
+
+        assert_eq!(ui.tick(Some(Key::Confirm), false), Ok(FrameAction::None));
+        assert_eq!(ui.page(), Page::WiiMote);
+        assert_eq!(ui.item_label(ui.selected()), "Find controllers");
+        assert_eq!(ui.tick(Some(Key::Back), false), Ok(FrameAction::None));
+        assert_eq!(ui.page(), Page::Strip);
+        assert_eq!(ui.selected(), 4);
+        assert!(ui.is_open());
     }
     #[test]
     fn page_navigation_and_confirmation_keep_actions_safe() {

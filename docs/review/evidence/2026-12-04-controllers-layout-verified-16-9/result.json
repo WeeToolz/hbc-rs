@@ -1,0 +1,122 @@
+{
+  "image": "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+  "sha256": "a32c35c20e2a18ba3004aefbcea9ac10af555f0d068241e9332d6840b28fe5f6",
+  "temp_root": "/Volumes/SSD/WiiDev/tmp",
+  "dolphin_arch": "default",
+  "physical_wii_tested": false,
+  "capture_complete": true,
+  "input_verification": "verified",
+  "stages": [
+    {
+      "name": "app-browser",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194923-95294928667250.png"
+    },
+    {
+      "name": "app-details",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194926-95297521446625.png"
+    },
+    {
+      "name": "browser-before-home",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194934-95305226147583.png"
+    },
+    {
+      "name": "home-open",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194935-95306913625291.png"
+    },
+    {
+      "name": "controller-dashboard-open",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194937-95308999056041.png"
+    },
+    {
+      "name": "controller-dashboard-joined",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194939-95310576989875.png"
+    },
+    {
+      "name": "controller-dashboard-discovery",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194940-95311750563291.png"
+    },
+    {
+      "name": "controller-dashboard-closed",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194941-95312918298250.png"
+    },
+    {
+      "name": "home-controllers-confirm",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194947-95318611156833.png"
+    },
+    {
+      "name": "home-controllers-back",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194953-95324293129958.png"
+    },
+    {
+      "name": "browser-after-home",
+      "screenshot": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194954-95325471177916.png"
+    }
+  ],
+  "fixture": {
+    "application": {
+      "source": "/Volumes/SSD/WiiDev/tmp/hbc-controllers-20261204",
+      "path": "sd:/apps/hbc-controllers-20261204/boot.dol",
+      "bytes": 2706048,
+      "sha256": "10eb21c7b9785691c38cdc70a96b4bb7ecd6281174e175a12ee685e08a956d70"
+    }
+  },
+  "sd_card": {
+    "mode": "private-folder-sync",
+    "sync_folder": "/Volumes/SSD/WiiDev/tmp/hbc-c-input-y7eybfof/Load/WiiSDSync",
+    "writes_enabled": true
+  },
+  "expected_visible_result": "The selected application starts and draws its screen",
+  "command": [
+    "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+    "-b",
+    "-u",
+    "/Volumes/SSD/WiiDev/tmp/hbc-c-input-y7eybfof",
+    "-e",
+    "/Volumes/SSD/WiiDev/C-sources/hbc-reborn/channel/channelapp/channelapp-channel.dol",
+    "-C",
+    "Dolphin.Core.SIDevice0=0",
+    "-C",
+    "Dolphin.Core.SIDevice2=6",
+    "-C",
+    "SYSCONF.IPL.AR=True",
+    "-d",
+    "-C",
+    "Dolphin.General.GDBPort=55287",
+    "-C",
+    "Dolphin.Core.CPUThread=False"
+  ],
+  "load_focus_left": false,
+  "child_entry_stop": "T0540:80004000;01:81684ce0;",
+  "child_entry_verified": true,
+  "loaded_entry_bytes": "480000245f6172675f6172678132fc000000002c000000000000000000000000",
+  "home_confirm_back": {
+    "controller_page": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194947-95318611156833.png",
+    "home_strip": "docs/review/evidence/2026-12-04-controllers-layout-verified-16-9/dolphin-20261204-194953-95324293129958.png",
+    "home_remained_open": true
+  },
+  "controller_dashboard": [
+    {
+      "name": "controller_dashboard",
+      "open": "1",
+      "wired": "4",
+      "wireless": "0"
+    },
+    {
+      "name": "controller_dashboard",
+      "open": "1",
+      "wired": "4",
+      "wireless": "1"
+    },
+    {
+      "name": "controller_dashboard",
+      "open": "0",
+      "wired": "4",
+      "wireless": "1"
+    }
+  ],
+  "controller_discovery": {
+    "name": "controller_discovery",
+    "accepted": "1"
+  },
+  "dolphin_exit_code": 0
+}

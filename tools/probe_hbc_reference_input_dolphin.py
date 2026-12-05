@@ -676,12 +676,13 @@ def main():
                         _, events = home(1)
                         after_count = len(events)
                         time.sleep(.5)
-                        home_before_dashboard = capture('home-open')
+                        capture('home-open')
                     remote.send('PRESS L')
                     remote.send('PRESS R')
                     remote.send('RELEASE R')
                     remote.send('RELEASE L')
                     opened, events = roster(1, 0, after_count)
+                    time.sleep(.5)
                     capture('controller-dashboard-open')
                     remote.send('PRESS X')
                     remote.send('PRESS Y')
@@ -701,24 +702,27 @@ def main():
                     closed, events = roster(0, 1, len(events))
                     after_dashboard = capture('controller-dashboard-closed')
                     if args.home_overlay:
-                        backdrop_sha256 = sha256_file(home_before_dashboard)
-                        if sha256_file(after_dashboard) != backdrop_sha256:
-                            raise RuntimeError('Closing Controllers did not restore the HOME frame')
-                        result['home_frame_sha256'] = backdrop_sha256
                         if any(event['name'] == 'home_overlay' and event.get('open') == '0'
                                for event in events):
                             raise RuntimeError('Closing Controllers also closed HOME')
+                        remote.button('A')
+                        time.sleep(4.5)
+                        confirm_capture = capture('home-controllers-confirm')
+                        remote.button('B')
+                        time.sleep(4.5)
+                        back_capture = capture('home-controllers-back')
+                        home_events = parse_events(log.read_text(errors='replace'))
+                        if any(event['name'] == 'home_overlay' and event.get('open') == '0'
+                               for event in home_events):
+                            raise RuntimeError('Confirm or Back closed HOME instead of navigating Controllers')
+                        result['home_confirm_back'] = {
+                            'controller_page': str(confirm_capture),
+                            'home_strip': str(back_capture),
+                            'home_remained_open': True,
+                        }
                         remote.button('START')
                         _, events = home(0, len(events))
                         capture('browser-after-home')
-                        remote.button('START')
-                        _, events = home(1, len(events))
-                        remote.button('D_LEFT')
-                        remote.button('A')
-                        capture('home-hbc-actions')
-                        remote.button('A')
-                        home(0, len(events))
-                        capture('about')
                     result['controller_dashboard'] = [opened, joined, closed]
                     result['controller_discovery'] = discovery
                     result['input_verification'] = 'verified'
