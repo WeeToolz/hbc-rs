@@ -10,26 +10,45 @@ use crate::app::Input;
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum HomeRosterPage {
     #[default]
-    Roster,
+    PairControllers,
+    PairInfoButton,
     PairInfo,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HomeRosterAction {
+    Pass,
+    Consumed,
+    Scan,
 }
 
 impl HomeRosterPage {
     /// Pair Info owns input until the user returns to the roster.
-    pub fn update(&mut self, pressed: &[Input], confirm: bool) -> bool {
-        match *self {
-            Self::Roster if confirm => {
-                *self = Self::PairInfo;
-                true
+    pub fn update(&mut self, pressed: &[Input], confirm: Option<Self>) -> HomeRosterAction {
+        if *self == Self::PairInfo {
+            if confirm.is_some() || pressed.contains(&Input::Back) || pressed.contains(&Input::Home)
+            {
+                *self = Self::PairInfoButton;
             }
-            Self::PairInfo => {
-                if confirm || pressed.contains(&Input::Back) || pressed.contains(&Input::Home) {
-                    *self = Self::Roster;
-                }
-                true
-            }
-            Self::Roster => false,
+            return HomeRosterAction::Consumed;
         }
+        match confirm {
+            Some(Self::PairControllers) => {
+                *self = Self::PairControllers;
+                return HomeRosterAction::Scan;
+            }
+            Some(Self::PairInfoButton) => {
+                *self = Self::PairInfo;
+                return HomeRosterAction::Consumed;
+            }
+            _ => {}
+        }
+        if pressed.contains(&Input::Left) {
+            *self = Self::PairControllers;
+        } else if pressed.contains(&Input::Right) {
+            *self = Self::PairInfoButton;
+        }
+        HomeRosterAction::Pass
     }
 }
 
@@ -72,7 +91,7 @@ impl ControllerDashboard {
             Discovery::Idle => None,
             Discovery::Scanning { .. } => Some("Scanning. Put the controller in pairing mode."),
             Discovery::Ended => Some("Scan ended"),
-            Discovery::Failed => Some("Scan failed. Press Down or Wii SYNC to retry."),
+            Discovery::Failed => Some("Scan failed. Try again."),
         }
     }
 
@@ -111,6 +130,7 @@ impl ControllerDashboard {
         snapshot: &ControllerSnapshot,
         sync_pressed: bool,
         can_open: bool,
+        allow_find_shortcuts: bool,
     ) -> (bool, bool) {
         let connected = snapshot.controllers().iter().filter_map(|state| {
             snapshot
@@ -122,6 +142,7 @@ impl ControllerDashboard {
             connected,
             sync_pressed,
             can_open && (sync_pressed || opens_dashboard(snapshot)),
+            allow_find_shortcuts,
         )
     }
 
@@ -130,6 +151,7 @@ impl ControllerDashboard {
         connected: impl Iterator<Item = (ControllerId, ControllerState)> + Clone,
         sync_pressed: bool,
         open_requested: bool,
+        allow_find_shortcuts: bool,
     ) -> (bool, bool) {
         if !self.open {
             self.roster.sync_presence(connected);
@@ -150,7 +172,8 @@ impl ControllerDashboard {
             }
             action => {
                 let search = sync_pressed
-                    || matches!(action, RosterAction::FindRemotes | RosterAction::FindPads);
+                    || (allow_find_shortcuts
+                        && matches!(action, RosterAction::FindRemotes | RosterAction::FindPads));
                 (true, search && !self.is_full())
             }
         }
@@ -186,16 +209,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn home_pair_button_starts_scan_without_opening_help() {
+        let mut page = HomeRosterPage::default();
+        assert_eq!(page.update(&[], Some(page)), HomeRosterAction::Scan);
+        assert_eq!(page, HomeRosterPage::PairControllers);
+        assert_eq!(page.update(&[Input::Right], None), HomeRosterAction::Pass);
+        assert_eq!(page, HomeRosterPage::PairInfoButton);
+        assert_eq!(page.update(&[], Some(page)), HomeRosterAction::Consumed);
+        assert_eq!(page, HomeRosterPage::PairInfo);
+    }
+
+    #[test]
     fn home_roster_pair_info_returns_to_the_roster_and_consumes_back() {
         let mut page = HomeRosterPage::default();
-        assert!(!page.update(&[Input::Down], false));
-        assert!(page.update(&[Input::Confirm], true));
+        assert_eq!(page.update(&[Input::Down], None), HomeRosterAction::Pass);
+        assert_eq!(
+            page.update(&[], Some(HomeRosterPage::PairInfoButton)),
+            HomeRosterAction::Consumed
+        );
         assert_eq!(page, HomeRosterPage::PairInfo);
-        assert!(page.update(&[Input::Down], false));
+        assert_eq!(
+            page.update(&[Input::Down], None),
+            HomeRosterAction::Consumed
+        );
         assert_eq!(page, HomeRosterPage::PairInfo);
-        assert!(page.update(&[Input::Back], false));
-        assert_eq!(page, HomeRosterPage::Roster);
-        assert!(!page.update(&[Input::Home], false));
+        assert_eq!(
+            page.update(&[Input::Back], None),
+            HomeRosterAction::Consumed
+        );
+        assert_eq!(page, HomeRosterPage::PairInfoButton);
+        assert_eq!(page.update(&[Input::Home], None), HomeRosterAction::Pass);
     }
 
     fn controller(source: ControllerSource, held: Buttons, down: Buttons) -> ControllerState {
@@ -225,10 +268,19 @@ mod tests {
         let pressed = gamecube(chord, Buttons::START);
         let simultaneous = gamecube(chord, chord);
         let mut dashboard = ControllerDashboard::default();
-        assert_eq!(dashboard.update(&held, false, true), (false, false));
-        assert_eq!(dashboard.update(&pressed, false, false), (false, false));
-        assert_eq!(dashboard.update(&pressed, false, true), (false, false));
-        assert_eq!(dashboard.update(&simultaneous, false, true), (false, false));
+        assert_eq!(dashboard.update(&held, false, true, true), (false, false));
+        assert_eq!(
+            dashboard.update(&pressed, false, false, true),
+            (false, false)
+        );
+        assert_eq!(
+            dashboard.update(&pressed, false, true, true),
+            (false, false)
+        );
+        assert_eq!(
+            dashboard.update(&simultaneous, false, true, true),
+            (false, false)
+        );
         assert!(!dashboard.is_open());
     }
 
@@ -236,8 +288,8 @@ mod tests {
     fn sync_opens_dashboard_and_requests_one_scan() {
         let mut dashboard = ControllerDashboard::default();
         let empty = ControllerSnapshot::empty();
-        assert_eq!(dashboard.update(&empty, true, true), (true, true));
-        assert_eq!(dashboard.update(&empty, false, true), (true, false));
+        assert_eq!(dashboard.update(&empty, true, true, true), (true, true));
+        assert_eq!(dashboard.update(&empty, false, true, true), (true, false));
     }
 
     #[test]
@@ -255,14 +307,20 @@ mod tests {
         };
         let full = (0..4).map(pad);
         assert_eq!(
-            dashboard.update_roster(full.clone(), true, true),
+            dashboard.update_roster(full.clone(), true, true, true),
             (true, false)
         );
-        assert_eq!(dashboard.update_roster(full, false, false), (true, false));
+        assert_eq!(
+            dashboard.update_roster(full, false, false, true),
+            (true, false)
+        );
         assert_eq!(dashboard.status(), Some("All slots in use"));
 
         let open = [0, 2, 3].into_iter().map(pad);
-        assert_eq!(dashboard.update_roster(open, false, false), (true, true));
+        assert_eq!(
+            dashboard.update_roster(open, false, false, true),
+            (true, true)
+        );
         assert_eq!(dashboard.status(), None);
         assert!(dashboard.slots()[1].is_none());
         assert_eq!(
@@ -289,14 +347,8 @@ mod tests {
 
         dashboard.discovery_requested(true, 3);
         dashboard.observe_discovery(true, 4, true);
-        assert_eq!(
-            dashboard.status(),
-            Some("Scan failed. Press Down or Wii SYNC to retry.")
-        );
+        assert_eq!(dashboard.status(), Some("Scan failed. Try again."));
         dashboard.discovery_requested(false, 4);
-        assert_eq!(
-            dashboard.status(),
-            Some("Scan failed. Press Down or Wii SYNC to retry.")
-        );
+        assert_eq!(dashboard.status(), Some("Scan failed. Try again."));
     }
 }

@@ -27,7 +27,8 @@ fn panel_left(width: u16) -> f32 {
 pub fn home_roster_button_bounds(width: u16, page: HomeRosterPage) -> Rect {
     let left = panel_left(width);
     match page {
-        HomeRosterPage::Roster => rect(
+        HomeRosterPage::PairControllers => rect(left + PADDING, PANEL_TOP + 137.0, COLUMN, 30.0),
+        HomeRosterPage::PairInfoButton => rect(
             left + PADDING + COLUMN + GAP,
             PANEL_TOP + 137.0,
             COLUMN,
@@ -35,6 +36,26 @@ pub fn home_roster_button_bounds(width: u16, page: HomeRosterPage) -> Rect {
         ),
         HomeRosterPage::PairInfo => rect(left + PADDING, PANEL_TOP + 195.0, COLUMN, 30.0),
     }
+}
+
+pub fn home_roster_button_at(
+    width: u16,
+    page: HomeRosterPage,
+    x: f32,
+    y: f32,
+) -> Option<HomeRosterPage> {
+    let buttons: &[HomeRosterPage] = if page == HomeRosterPage::PairInfo {
+        &[HomeRosterPage::PairInfo]
+    } else {
+        &[
+            HomeRosterPage::PairControllers,
+            HomeRosterPage::PairInfoButton,
+        ]
+    };
+    buttons.iter().copied().find(|&button| {
+        let rect = home_roster_button_bounds(width, button);
+        (rect.x..rect.right()).contains(&x) && (rect.y..rect.bottom()).contains(&y)
+    })
 }
 
 /// Draw the roster or its pairing instructions over the HOME backdrop.
@@ -57,7 +78,6 @@ pub fn draw_controller_roster_panel(
             super::Rgba(18, 41, 55, 255),
         ],
     );
-    let button = home_roster_button_bounds(frame.logical_width, page);
     if page == HomeRosterPage::PairInfo {
         label(frame, left_column, y + 6.0, "Pair Info", 1.5, WHITE);
         pairing_section(
@@ -66,7 +86,7 @@ pub fn draw_controller_roster_panel(
             y + 44.0,
             "Bluetooth controller",
             &[
-                "On Controllers, press Down to scan.",
+                "Select Pair Controllers to start the scan.",
                 "Put the controller in pairing mode.",
             ],
         );
@@ -80,7 +100,12 @@ pub fn draw_controller_roster_panel(
                 "Then press the SYNC button on the Wii Remote.",
             ],
         );
-        home_roster_button(frame, button, "Back");
+        home_roster_button(
+            frame,
+            home_roster_button_bounds(frame.logical_width, page),
+            "Back",
+            true,
+        );
         return;
     }
     label(frame, left_column, y + 6.0, "Controllers", 1.5, WHITE);
@@ -141,23 +166,17 @@ pub fn draw_controller_roster_panel(
     if let Some(status) = dashboard.status() {
         label(frame, left_column, y + 119.0, status, 1.0, PALE);
     }
-    label(
-        frame,
-        left_column,
-        y + 138.0,
-        "Find Controllers",
-        1.0,
-        WHITE,
-    );
-    label(
-        frame,
-        left_column,
-        y + 154.0,
-        "Press Down to scan.",
-        1.0,
-        ROSTER_MUTED,
-    );
-    home_roster_button(frame, button, "Pair Info");
+    for (target, caption) in [
+        (HomeRosterPage::PairControllers, "Pair Controllers"),
+        (HomeRosterPage::PairInfoButton, "Pair Info"),
+    ] {
+        home_roster_button(
+            frame,
+            home_roster_button_bounds(frame.logical_width, target),
+            caption,
+            page == target,
+        );
+    }
     label(
         frame,
         right_column,
@@ -175,20 +194,21 @@ pub fn draw_controller_roster_panel(
     );
 }
 
-fn home_roster_button(frame: &mut Frame, bounds: Rect, value: &str) {
-    super::draw_home_focus_glow(frame, bounds);
-    super::draw_home_gradient(
-        frame,
-        bounds,
-        [138, 104, 85, 64].map(|s| super::Rgba(s, s, s, 255)),
-    );
+fn home_roster_button(frame: &mut Frame, bounds: Rect, value: &str, focused: bool) {
+    let shades = if focused {
+        super::draw_home_focus_glow(frame, bounds);
+        [138, 104, 85, 64]
+    } else {
+        [74, 54, 38, 26]
+    };
+    super::draw_home_gradient(frame, bounds, shades.map(|s| super::Rgba(s, s, s, 255)));
     centered(
         frame,
         bounds.x + bounds.width / 2.0,
         bounds.y + 7.0,
         value,
         1.0,
-        WHITE,
+        if focused { WHITE } else { ROSTER_MUTED },
     );
 }
 
@@ -464,7 +484,11 @@ mod overlay_tests {
             include_bytes!("../../assets/droidbold.ttf").to_vec(),
         )
         .unwrap();
-        for page in [HomeRosterPage::Roster, HomeRosterPage::PairInfo] {
+        for page in [
+            HomeRosterPage::PairControllers,
+            HomeRosterPage::PairInfoButton,
+            HomeRosterPage::PairInfo,
+        ] {
             let mut frame = Frame {
                 logical_width: 640,
                 text_file: Some("droidbold.ttf".into()),
@@ -472,7 +496,7 @@ mod overlay_tests {
             };
             draw_controller_roster_panel(&mut frame, &dashboard, page);
             let has = |label| frame.text_runs.iter().any(|run| run.value == label);
-            let is_roster = page == HomeRosterPage::Roster;
+            let is_roster = page != HomeRosterPage::PairInfo;
             for player in ["Player 1", "Player 2", "Player 3", "Player 4"] {
                 assert_eq!(has(player), is_roster);
             }
@@ -481,20 +505,29 @@ mod overlay_tests {
                 has("Press L+R on your Bluetooth controller to reconnect."),
                 is_roster
             );
-            assert_eq!(has("Find Controllers"), is_roster);
+            assert_eq!(has("Pair Controllers"), is_roster);
+            assert!(!has("Press Down to scan."));
             assert_eq!(has("Put the controller in pairing mode."), !is_roster);
             assert_eq!(
                 has("Then press the SYNC button on the Wii Remote."),
                 !is_roster
             );
             let button = home_roster_button_bounds(frame.logical_width, page);
-            let caption = if is_roster { "Pair Info" } else { "Back" };
+            let caption = match page {
+                HomeRosterPage::PairControllers => "Pair Controllers",
+                HomeRosterPage::PairInfoButton => "Pair Info",
+                HomeRosterPage::PairInfo => "Back",
+            };
             let run = frame
                 .text_runs
                 .iter()
                 .find(|run| run.value == caption && run.center_align)
                 .unwrap();
             assert_eq!(run.x, button.x + button.width / 2.0);
+            assert_eq!(
+                home_roster_button_at(frame.logical_width, page, run.x, run.y),
+                Some(page)
+            );
             for run in &frame.text_runs {
                 let width = face.measure_width(&run.value, run.size) * run.scale;
                 let right = run.x + if run.center_align { width / 2.0 } else { width };

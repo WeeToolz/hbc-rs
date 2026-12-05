@@ -698,6 +698,7 @@ def main():
                                 12, 'Controllers Pair Info', after_count=after_count,
                             )
 
+                        remote.button('D_RIGHT')
                         remote.button('A')
                         _, events = pair_info(1, len(events))
                         capture('controller-pair-info-open')
@@ -709,7 +710,16 @@ def main():
                             raise RuntimeError('Back changed the controller roster from Pair Info')
                         capture('controller-pair-info-return')
                         result['controller_pair_info'] = 'opened with Confirm and returned with Back'
-                    remote.button('D_DOWN')
+                        remote.button('D_DOWN')
+                        time.sleep(.75)
+                        since_back = parse_events(log.read_text(errors='replace'))[len(events):]
+                        if any(event['name'] == 'controller_discovery' for event in since_back):
+                            raise RuntimeError('Down still starts a scan from the HOME roster')
+                        remote.button('D_LEFT')
+                        remote.button('A')
+                        result['controller_pair_trigger'] = 'Pair Controllers button'
+                    else:
+                        remote.button('D_DOWN')
                     discovery, events = wait_for_events(
                         log,
                         lambda event: event['name'] == 'controller_discovery'

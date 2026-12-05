@@ -2183,7 +2183,7 @@ fn update_controller_dashboard(
     snapshot: &ogc_controller::ControllerSnapshot,
     can_open: bool,
 ) -> bool {
-    update_controller_dashboard_with_request(controller_dashboard, snapshot, can_open, false)
+    update_controller_dashboard_with_request(controller_dashboard, snapshot, can_open, None)
 }
 
 #[cfg(target_arch = "powerpc")]
@@ -2191,13 +2191,17 @@ fn update_controller_dashboard_with_request(
     controller_dashboard: &mut hbc_rs::controller_dashboard::ControllerDashboard,
     snapshot: &ogc_controller::ControllerSnapshot,
     can_open: bool,
-    find_requested: bool,
+    home_find_request: Option<bool>,
 ) -> bool {
     let was_open = controller_dashboard.is_open();
     let old_slots = *controller_dashboard.slots();
     let sync_pressed = hbc_rs::platform::input::take_console_sync_press();
-    let (consumed, search) =
-        controller_dashboard.update(snapshot, sync_pressed || find_requested, can_open);
+    let (consumed, search) = controller_dashboard.update(
+        snapshot,
+        sync_pressed || home_find_request.unwrap_or(false),
+        can_open,
+        home_find_request.is_none(),
+    );
     let open = controller_dashboard.is_open();
     if was_open != open || open && old_slots != *controller_dashboard.slots() {
         let (wired, wireless) = controller_dashboard.slots().iter().enumerate().fold(
@@ -2277,7 +2281,8 @@ fn run_home_overlay(
         .unwrap_or_else(|| String::from("Not initialized"));
     let mut action = Action::None;
     let mut find_requested = false;
-    let mut roster_page = hbc_rs::controller_dashboard::HomeRosterPage::default();
+    use hbc_rs::controller_dashboard::{HomeRosterAction, HomeRosterPage};
+    let mut roster_page = HomeRosterPage::default();
     let mut speaker = None::<hbc_rs::platform::remote_speaker::Playback>;
     let strip_entered_at = ogc_lwp::sys::now_ticks();
     let mut panel_entered_at = strip_entered_at;
@@ -2316,22 +2321,28 @@ fn run_home_overlay(
             let dashboard_was_open = dashboard.is_open();
             let pair_info_consumed = closing.is_none() && dashboard_was_open && {
                 let before = roster_page;
-                let confirm = frame.pressed.contains(&hbc_rs::app::Input::Confirm)
-                    && frame.pointer.is_none_or(|point| {
-                        let button = hbc_rs::render::home_roster_button_bounds(HOME_WIDTH, before);
-                        (button.x..button.right()).contains(&f32::from(point.x))
-                            && (button.y..button.bottom()).contains(&f32::from(point.y))
-                    });
-                let consumed = roster_page.update(&frame.pressed, confirm);
-                if before != roster_page {
+                let confirm = if frame.pressed.contains(&hbc_rs::app::Input::Confirm) {
+                    frame.pointer.map_or(Some(before), |point| {
+                        hbc_rs::render::home_roster_button_at(
+                            HOME_WIDTH,
+                            before,
+                            f32::from(point.x),
+                            f32::from(point.y),
+                        )
+                    })
+                } else {
+                    None
+                };
+                let action = roster_page.update(&frame.pressed, confirm);
+                let info_open = roster_page == HomeRosterPage::PairInfo;
+                if (before == HomeRosterPage::PairInfo) != info_open {
                     ogc_system::report(format_args!(
                         "HBC_UI_EVENT v=1 name=controller_pair_info open={}\n",
-                        u8::from(
-                            roster_page == hbc_rs::controller_dashboard::HomeRosterPage::PairInfo
-                        ),
+                        u8::from(info_open),
                     ));
                 }
-                consumed
+                find_requested |= action == HomeRosterAction::Scan;
+                action == HomeRosterAction::Consumed
             };
             let dashboard_consumed = pair_info_consumed
                 || (closing.is_none()
@@ -2339,7 +2350,7 @@ fn run_home_overlay(
                         dashboard,
                         &snapshot,
                         true,
-                        find_requested,
+                        Some(find_requested),
                     ));
             if dashboard.is_open() != dashboard_was_open {
                 roster_page = Default::default();

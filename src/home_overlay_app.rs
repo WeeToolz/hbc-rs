@@ -108,7 +108,7 @@ const HBC_REQUESTS: [Request; 5] = [
     Request::PowerOff,
     Request::RestartNetwork,
 ];
-const WM_LABELS: [&str; 2] = ["Find controllers", "Disconnect remotes"];
+const WM_LABELS: [&str; 2] = ["Pair Controllers", "Disconnect remotes"];
 const EXIT_REQUESTS: [Request; 4] = [
     Request::ReturnToHbc,
     Request::ReturnToSystemMenu,
@@ -1203,7 +1203,7 @@ mod tests {
 
         assert_eq!(ui.tick(Some(Key::Confirm), false), Ok(FrameAction::None));
         assert_eq!(ui.page(), Page::WiiMote);
-        assert_eq!(ui.item_label(ui.selected()), "Find controllers");
+        assert_eq!(ui.item_label(ui.selected()), "Pair Controllers");
         assert_eq!(ui.tick(Some(Key::Back), false), Ok(FrameAction::None));
         assert_eq!(ui.page(), Page::Strip);
         assert_eq!(ui.selected(), 4);
@@ -1270,7 +1270,7 @@ mod tests {
         ui.tick(Some(Key::Right), false).unwrap();
         ui.tick(Some(Key::Confirm), false).unwrap();
         assert_eq!(ui.page(), Page::WiiMote);
-        assert_eq!(ui.item_label(0), "Find controllers");
+        assert_eq!(ui.item_label(0), "Pair Controllers");
         assert!(!ui.item_enabled(0));
         assert_eq!(ui.tick(Some(Key::Confirm), false), Ok(FrameAction::None));
         ui.set_capabilities(Capabilities {
