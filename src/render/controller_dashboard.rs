@@ -94,21 +94,20 @@ pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDas
     if let Some(status) = dashboard.status() {
         label(frame, left_column, y + 119.0, status, 1.0, PALE);
     }
-    hint_button(
-        frame,
-        left_column,
-        y + 138.0,
-        COLUMN,
-        "DOWN",
-        "Find Controllers",
-    );
-    hint_button(frame, right_column, y + 138.0, COLUMN, "HOME", "Back");
+    frame.fill(rect(left_column, y + 134.0, 2.0 * COLUMN + GAP, 31.0), NAVY);
+    for (column, action, shortcut) in [
+        (left_column, "Find Controllers", "Press Down"),
+        (right_column, "Back", "Press HOME"),
+    ] {
+        label(frame, column + 8.0, y + 135.0, action, 1.0, WHITE);
+        label(frame, column + 8.0, y + 150.0, shortcut, 1.0, ROSTER_MUTED);
+    }
     pairing_section(
         frame,
         left_column,
         y + 168.0,
         "Bluetooth",
-        &["Select Find Controllers.", "Enable pairing on your pad."],
+        &["Start the scan.", "Enable pairing on your pad."],
     );
     pairing_section(
         frame,
@@ -124,42 +123,6 @@ pub fn draw_controller_roster_panel(frame: &mut Frame, dashboard: &ControllerDas
         "Reconnect",
         &["Paired before? Press L+R."],
     );
-}
-
-fn hint_button(frame: &mut Frame, x: f32, y: f32, width: f32, badge: &str, text: &str) {
-    super::draw_home_gradient(
-        frame,
-        rect(x, y, width, 26.0),
-        [
-            super::Rgba(82, 89, 95, 255),
-            super::Rgba(56, 61, 66, 255),
-            super::Rgba(39, 43, 47, 255),
-            super::Rgba(64, 70, 75, 255),
-        ],
-    );
-    let badge_width = 52.0;
-    super::draw_home_gradient(
-        frame,
-        rect(x + 6.0, y + 3.0, badge_width, 20.0),
-        [
-            super::Rgba(21, 107, 154, 255),
-            super::Rgba(12, 79, 119, 255),
-            super::Rgba(8, 57, 89, 255),
-            super::Rgba(17, 91, 133, 255),
-        ],
-    );
-    let action_left = 6.0 + badge_width + 10.0;
-    let action_center = x + (action_left + width - 6.0) / 2.0;
-    for (center, value) in [(x + 6.0 + badge_width / 2.0, badge), (action_center, text)] {
-        if frame.text_file.is_some() {
-            label(frame, center, y + 5.0, value, 1.0, WHITE);
-            if let Some(run) = frame.text_runs.last_mut() {
-                run.center_align = true;
-            }
-        } else {
-            centered(frame, center, y + 9.0, value, 1.0, WHITE);
-        }
-    }
 }
 
 fn pairing_section(frame: &mut Frame, x: f32, y: f32, heading: &str, lines: &[&str]) {
@@ -438,12 +401,12 @@ mod overlay_tests {
             assert!(labels.contains(&slot));
         }
         for label in [
-            "DOWN",
+            "Press Down",
             "Find Controllers",
-            "HOME",
+            "Press HOME",
             "Back",
             "Bluetooth",
-            "Select Find Controllers.",
+            "Start the scan.",
             "Enable pairing on your pad.",
             "Wii Remote",
             "Press red SYNC on the Wii.",
@@ -461,7 +424,7 @@ mod overlay_tests {
                 .find(|run| run.value == value)
                 .unwrap()
         };
-        assert!(run("Select Find Controllers.").y > run("Bluetooth").y);
+        assert!(run("Start the scan.").y > run("Bluetooth").y);
         assert!(run("Press red SYNC on the Wii.").y > run("Wii Remote").y);
         assert!(run("Paired before? Press L+R.").y > run("Reconnect").y);
         let face = crate::font::ThemeFontFace::parse(
@@ -472,17 +435,17 @@ mod overlay_tests {
         let width =
             |run: &super::super::TextRun| face.measure_width(&run.value, run.size) * run.scale;
         let scan = run("Scanning. Put the controller in pairing mode.");
-        assert!(scan.y + f32::from(scan.size) <= run("DOWN").y);
-        for (badge, action) in [("DOWN", "Find Controllers"), ("HOME", "Back")] {
-            let badge = run(badge);
+        assert!(scan.y + f32::from(scan.size) <= run("Find Controllers").y);
+        for (shortcut, action) in [("Press Down", "Find Controllers"), ("Press HOME", "Back")] {
+            let shortcut = run(shortcut);
             let action = run(action);
-            assert!(badge.center_align && action.center_align);
-            assert!(width(badge) < 52.0);
-            assert!(badge.x + 26.0 + 10.0 <= action.x - width(action) / 2.0);
+            assert_eq!(shortcut.x, action.x);
+            assert!(shortcut.y > action.y);
+            assert_eq!(shortcut.color, ROSTER_MUTED);
         }
         for run in &frame.text_runs {
             let width = width(run);
-            let right = run.x + if run.center_align { width / 2.0 } else { width };
+            let right = run.x + width;
             assert!(
                 right <= f32::from(frame.logical_width) - 20.0,
                 "clipped label: {}",
