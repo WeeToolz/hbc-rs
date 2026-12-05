@@ -19,12 +19,27 @@ stops the emulator at this address.
 In the final run, the debugger applied the verified branch to `0x80001810`.
 The PowerPC stub body launched the installed HBC title. The browser
 reappeared and the Wiiload receiver reported Listening. The test did not
-observe a UI change after the Down input. Physical Wii recovery remains
-open. No physical upload was made.
+observe a UI change after the Down input. That run used Dolphin only.
 
 The [baseline trace](docs/review/evidence/2026-12-04-startup-framebuffer-probe/dolphin-c-stub-entry/test/result.json)
 and the [return trace](docs/review/evidence/2026-12-04-startup-framebuffer-probe/dolphin-recovery-ppc-entry/test/result.json)
 record the exact DOL identities, reset events, and stub bytes.
+
+### Physical Wii observation
+
+Wiiload run `1796452573-182400000` sent the diagnostic DOL with a
+60-second watchdog. The operator saw a CPU startup label, then a
+multicolor screen for about 60 seconds. The console restarted but did
+not return to the expected Homebrew Channel. The exact CPU label was
+not recorded.
+
+The report listener accepted no connections during its 130-second
+wait. It received no startup stages or framebuffer images. The upload
+port answered again about 120 seconds after the run started. That
+observation does not identify which channel was running. The timing
+of the restart is consistent with the watchdog deadline. The run did
+not identify the first video failure, confirm entry into the physical
+return stub, or identify the cause of the incorrect return.
 
 ## Options storage rescan
 
